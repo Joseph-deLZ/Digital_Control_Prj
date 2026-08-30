@@ -1,1 +1,5 @@
-void app_main() {}
+
+
+void main() {
+
+}
