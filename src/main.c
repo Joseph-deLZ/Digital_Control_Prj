@@ -7,10 +7,11 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#define LM35_ADC_UNIT    ADC_UNIT_1
-#define LM35_ADC_CHANNEL ADC_CHANNEL_6 /* GPIO34 ("D34") */
-#define LM35_ADC_ATTEN   ADC_ATTEN_DB_2_5 // TODO: verificar/entender melhor as implicações de usar essa atenuação
-#define SAMPLE_PERIOD_MS 500
+#define LM35_ADC_UNIT            ADC_UNIT_1
+#define LM35_ADC_CHANNEL         ADC_CHANNEL_6 /* GPIO34 ("D34") */
+#define LM35_ADC_ATTEN           ADC_ATTEN_DB_2_5 // TODO: verificar/entender melhor as implicações de usar essa atenuação
+#define LM35_ADC_DEFAULT_VREF_MV 1100
+#define SAMPLE_PERIOD_MS         500
 
 static const char *LM35_TEMP_AMB_TAG = "LM35 Tamb GPIO34 (\"D34\")";
 
@@ -41,8 +42,6 @@ void app_main() {
         .atten        = LM35_ADC_ATTEN,
         .bitwidth     = ADC_BITWIDTH_DEFAULT,
         .default_vref = 1100, // only used if eFuse doesn't have calibration data
-        // TODO: ver se posso comentar linha acima, caso tenha dados de calibração no eFuse
-        // caso mantenha a linha, poderia simplesmente substituir `1100` por `..._DEFAULT_VREF` (`adc_cali_scheme_line_fitting_check_efuse()`)
     };
     ESP_ERROR_CHECK(adc_cali_create_scheme_line_fitting(&cali_config, &adc_cali_handle));
     // FIXME: verify the need for `adc_cali_delete_scheme_line_fitting(adc_cali_handle)`
