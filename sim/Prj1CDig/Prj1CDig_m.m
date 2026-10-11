@@ -1,32 +1,28 @@
 % Prj1CDig_m
 %
-% Controle PI Anti-WindUp de Processo Tï¿½rmico
+% Controle PI Anti-WindUp de Processo Térmico
 %
 % @AB ENE/UnB Condrole Digital
 
-
-%%%% [ ] TODO: VERIFICAR ALTERAÃ‡Ã•ES REALIZADAS SEMESTRE PASSADO NESSE ARQUIVO!
-
-
-% resposta do processo tï¿½rmico ao sinal PRBS
+% resposta do processo térmico ao sinal PRBS
 load ma31500
 
 Ta=28;     % Temp. Ambiente - Entrada a ser medida em tempo-real
 
-W=0;       % Perturbaï¿½ï¿½o
+W=0;       % Perturbação
 Ts=1;       % Taxa de amostragem em s
-PO = 55;  % Ponto de Operaï¿½ï¿½o em ï¿½C
+PO = 55;  % Ponto de Operação em ºC
 
-Sat = 1024;  % Saturaï¿½ï¿½o do Atuador
+Sat = 1024;  % Saturação do Atuador
 
-% Frequencia cooler Perturbaï¿½ï¿½o senoidal
-w0=0.06544984694979; % rad/s. Perï¿½odo = 96 seg
+% Frequencia cooler Perturbação senoidal
+w0=0.06544984694979; % rad/s. Período = 96 seg
 AmpW0=0.02;
-w0=0.09817477042468; % rad/s. Perï¿½odo = 64 seg
-AmpW0=AmpW0*.981/.654
+w0=0.09817477042468; % rad/s. Período = 64 seg
+AmpW0=AmpW0*.981/.654;
 
 %%%%%%%%%%%%%%%%%%%%
-% Identificaï¿½ï¿½o dos Parï¿½metros a partir dos Sinais Medidos
+% Identificação dos Parâmetros a partir dos Sinais Medidos
 um=ma.signals(2).values;         N=length(um);
 y=ma.signals(1).values;ym=y(:);
 tm=0:length(um)-1;tm=tm';
@@ -36,7 +32,7 @@ ui=um(transit:length(um));yi=ym(transit:length(ym));
 Ni=length(ui); tid=0:Ni-1;tid=tid';
 uid=ui-mean(ui); yid=yi-mean(yi);
 
-%%%% avaliar diferentes partiï¿½ï¿½es data/datav. Utilzar o modelo com melhor fitness!
+%%%% avaliar diferentes partições data/datav. Utilzar o modelo com melhor fitness!
 % for i=1:19,
 for i=6,    % Best fitness 94,97 %
     len_id=ceil((100-5*i)/100*length(uid));
@@ -51,6 +47,8 @@ for i=6,    % Best fitness 94,97 %
     h=get(ge)
     title(['[%Val, delay(k), ge.Td]: [',num2str([i*5, delay, ge.Td]) ']'])    
 end
+figure(10)
+compare(data,ge)
 
 %%%%%%%%%%%%%%%%%%%%%%%
 
@@ -63,9 +61,9 @@ end
 %   Ga(s) = ------ =  -------------------------- * exp(-Td*s)
 %                Ta(s)     (Tp1*s+1)(Tp2*s+1)     
 
-%  P2DZ de referï¿½ncia: ganho, 2 polos, atraso e zero - sï¿½ para se familiarizar
-% <<<<< Estes valores deverï¿½o ser substituï¿½dos, por cada grupo >>>>>>>>>
-%  substituï¿½dos
+%  P2DZ de referência: ganho, 2 polos, atraso e zero - só para se familiarizar
+% <<<<< Estes valores deverão ser substituídos, por cada grupo >>>>>>>>>
+%  substituídos
 Kp=0.09078613274052; 
 Tp1=352.9649296152092;
 Tp2=48.86312641418012;
@@ -78,7 +76,7 @@ Kp=h.Kp, Tz=h.Tz; Tp1=h.Tp1; Tp2=h.Tp2; Td=h.Td;
 
 % (Ka+Kt+Kw)*Ct = 1/Tp1 = 0.00283314
 
-% Capacitï¿½ncia tï¿½rmica do processo.
+% Capacitância térmica do processo.
 Ct = 0.0002;
 
 % (Ka+Kt+Kw) =14.1657
@@ -88,26 +86,43 @@ Kt = 9.1657;
 
 Kp2 =  1/(Kt*Ct*Tp1); % ajuste de ganho de T(s)/U(s)
 
-% Funï¿½ï¿½o de Transferï¿½ncia Modal  
+% Função de Transferência Modal  
 % T(s)/Ta(s)  =      A/(Tp1.s +1) +      B/(Tp2.s+1)
 % T(s)/U(s)  = Kp*A/(Tp1.s +1) + Kp*B/(Tp2.s+1)
 
 Am = (Tz-Tp1)/(Tp2-Tp1);
 Bm = 1 - Am;
 
-% Controlador PI Contï¿½nuo - 
-% Valores meramente ilustrativos p/ familiarizaï¿½ï¿½o
+% Controlador PI Contínuo - 
+% Valores meramente ilustrativos p/ familiarização
 KP=8/Kp; KI=4;
+%KP=1/Kp
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% Malha Aberta para identificaï¿½ï¿½o PRBS
+% Malha Aberta para identificação PRBS
 open Termico_FP
 sim Termico_FP
 
 % Malha Fechada - Controle PI-AntiWindup
 open Prj1CDig
+set_param('Prj1CDig/Anti-WindUp', 'sw','1');    % NO Anti-WindUp
 sim Prj1CDig
 
-%%%%%%%%%%%%%%%%%%%%%%%%%
-% Projeto PI discreto
-% ....
+scopeConfig1=get_param('Prj1CDig/Prj1_Ta_W', 'ScopeConfiguration');
+scopeConfig1.YLimits = [-25 35];
+
+scopeConfig2=get_param('Prj1CDig/Prj1CDig', 'ScopeConfiguration');
+scopeConfig2.ActiveDisplay=1;
+scopeConfig2.YLimits=[-200 1400];
+scopeConfig2.ActiveDisplay=2;
+scopeConfig2.YLimits=[45 65];
+
+scopeConfig2.YLabel= ['R, Y /ºC', '  sem Anti-WindUp'];
+
+disp('dbcont <Enter>, para continuar a simulação com Anti-WindUp' )
+keyboard
+
+set_param('Prj1CDig/Anti-WindUp', 'sw',int2str(0));
+scopeConfig2.YLabel= ['R, Y /ºC', 'Anti-WindUp'];
+sim Prj1CDig
+

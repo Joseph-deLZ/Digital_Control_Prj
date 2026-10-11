@@ -75,5 +75,5 @@ slprj/
 # provisional report
 docs/*.pdf
 # personal notes, not part of the report
-docs/notes/adc_header_paths.md
+docs/notes/*
 .c*
