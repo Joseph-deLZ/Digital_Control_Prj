@@ -16,8 +16,6 @@ Codes implemented for projects in the Digital Control course at the University o
 ## setup:
 
 > obs: `toolchain-xtensa-esp-elf @ 15.2.0+20251204 (required: platformio/toolchain-xtensa-esp-elf @ 15.2.0+20251204)` => vs do GCC é a `15.2.0`
->
-> versão do framework `esp-idf`: `6.0.1`
 
 - instalar driver ;
 - instalar ferramentas para a plataforma de desenvolvimento [**native**](https://docs.platformio.org/en/latest/platforms/native.html) (no Windows, por exemplo, instalar o [MSYS2](https://www.msys2.org/), seguindo seu guia de instalação);
