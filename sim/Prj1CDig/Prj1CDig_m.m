@@ -1,30 +1,30 @@
 % Prj1CDig_m
 %
-% Controle PI Anti-WindUp de Processo Térmico
+% Controle PI Anti-WindUp de Processo TÃ©rmico
 %
 % @AB ENE/UnB Condrole Digital
 
-% resposta do processo térmico ao sinal PRBS
+% resposta do processo tÃ©rmico ao sinal PRBS
 load ma31500
 
-Ta=28;     % Temp. Ambiente - Entrada a ser medida em tempo-real
-
-W=0;       % Perturbação
+Ta=28;     % Temp. Ambiente - Entrada a ser medida em tempo-rea
+W=0;       % Perturbaï¿½ï¿½o
 Ts=1;       % Taxa de amostragem em s
-PO = 55;  % Ponto de Operação em ºC
+PO = 55;  % Ponto de Operaï¿½ï¿½o em ï¿½C
 
-Sat = 1024;  % Saturação do Atuador
+Sat = 1024;  % Saturaï¿½ï¿½o do Atuador
 
-% Frequencia cooler Perturbação senoidal
-w0=0.06544984694979; % rad/s. Período = 96 seg
+% Frequencia cooler Perturbaï¿½ï¿½o senoidal
+w0=0.06544984694979; % rad/s. Perï¿½odo = 96 seg
 AmpW0=0.02;
-w0=0.09817477042468; % rad/s. Período = 64 seg
+w0=0.09817477042468; % rad/s. Perï¿½odo = 64 seg
 AmpW0=AmpW0*.981/.654;
 
 %%%%%%%%%%%%%%%%%%%%
-% Identificação dos Parâmetros a partir dos Sinais Medidos
-um=ma.signals(2).values;         N=length(um);
-y=ma.signals(1).values;ym=y(:);
+% Identificaï¿½ï¿½o dos Parï¿½metros a partir dos Sinais Medidos
+um=ma.signals(2).values; %  duty cycle
+N=length(um);
+y=ma.signals(1).values;ym=y(:); % y -> diferenÃ§a entre as temperaturas
 tm=0:length(um)-1;tm=tm';
 
 transit=2000; % descarta transitorio de Tamb ao P.O.
@@ -32,7 +32,7 @@ ui=um(transit:length(um));yi=ym(transit:length(ym));
 Ni=length(ui); tid=0:Ni-1;tid=tid';
 uid=ui-mean(ui); yid=yi-mean(yi);
 
-%%%% avaliar diferentes partições data/datav. Utilzar o modelo com melhor fitness!
+%%%% avaliar diferentes partiï¿½ï¿½es data/datav. Utilzar o modelo com melhor fitness!
 % for i=1:19,
 for i=6,    % Best fitness 94,97 %
     len_id=ceil((100-5*i)/100*length(uid));
@@ -61,9 +61,9 @@ compare(data,ge)
 %   Ga(s) = ------ =  -------------------------- * exp(-Td*s)
 %                Ta(s)     (Tp1*s+1)(Tp2*s+1)     
 
-%  P2DZ de referência: ganho, 2 polos, atraso e zero - só para se familiarizar
-% <<<<< Estes valores deverão ser substituídos, por cada grupo >>>>>>>>>
-%  substituídos
+%  P2DZ de referï¿½ncia: ganho, 2 polos, atraso e zero - sï¿½ para se familiarizar
+% <<<<< Estes valores deverï¿½o ser substituï¿½dos, por cada grupo >>>>>>>>>
+%  substituï¿½dos
 Kp=0.09078613274052; 
 Tp1=352.9649296152092;
 Tp2=48.86312641418012;
@@ -76,7 +76,7 @@ Kp=h.Kp, Tz=h.Tz; Tp1=h.Tp1; Tp2=h.Tp2; Td=h.Td;
 
 % (Ka+Kt+Kw)*Ct = 1/Tp1 = 0.00283314
 
-% Capacitância térmica do processo.
+% Capacitï¿½ncia tï¿½rmica do processo.
 Ct = 0.0002;
 
 % (Ka+Kt+Kw) =14.1657
@@ -86,20 +86,20 @@ Kt = 9.1657;
 
 Kp2 =  1/(Kt*Ct*Tp1); % ajuste de ganho de T(s)/U(s)
 
-% Função de Transferência Modal  
+% Funï¿½ï¿½o de Transferï¿½ncia Modal  
 % T(s)/Ta(s)  =      A/(Tp1.s +1) +      B/(Tp2.s+1)
 % T(s)/U(s)  = Kp*A/(Tp1.s +1) + Kp*B/(Tp2.s+1)
 
 Am = (Tz-Tp1)/(Tp2-Tp1);
 Bm = 1 - Am;
 
-% Controlador PI Contínuo - 
-% Valores meramente ilustrativos p/ familiarização
+% Controlador PI Contï¿½nuo - 
+% Valores meramente ilustrativos p/ familiarizaï¿½ï¿½o
 KP=8/Kp; KI=4;
 %KP=1/Kp
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% Malha Aberta para identificação PRBS
+% Malha Aberta para identificaï¿½ï¿½o PRBS
 open Termico_FP
 sim Termico_FP
 
@@ -117,12 +117,12 @@ scopeConfig2.YLimits=[-200 1400];
 scopeConfig2.ActiveDisplay=2;
 scopeConfig2.YLimits=[45 65];
 
-scopeConfig2.YLabel= ['R, Y /ºC', '  sem Anti-WindUp'];
+scopeConfig2.YLabel= ['R, Y /ï¿½C', '  sem Anti-WindUp'];
 
-disp('dbcont <Enter>, para continuar a simulação com Anti-WindUp' )
+disp('dbcont <Enter>, para continuar a simulaï¿½ï¿½o com Anti-WindUp' )
 keyboard
 
 set_param('Prj1CDig/Anti-WindUp', 'sw',int2str(0));
-scopeConfig2.YLabel= ['R, Y /ºC', 'Anti-WindUp'];
+scopeConfig2.YLabel= ['R, Y /ï¿½C', 'Anti-WindUp'];
 sim Prj1CDig
 

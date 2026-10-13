@@ -23,3 +23,14 @@ Codes implemented for projects in the Digital Control course at the University o
 > obs:
 >
 > - pra fazer o upload de um firmware para a esp32, pelo PlatformIO: assim que aparecer `Connecting....`, pressionar e segurar o botão `BOOT` da esp32 até que a conexão se estabeleça;
+
+# valores de duty cycle pro prbs:
+
+D- = 10283 -> 11480 
+D+ = 14228 -> 15430
+
+comando no matlab para gerar o sinal PRBS:
+```
+u = idinput(N, 'PRBS', [0 .01], [u_min u_max]);
+u = idinput(31500, 'PRBS', [0 .01], [10283 14228]);
+```
