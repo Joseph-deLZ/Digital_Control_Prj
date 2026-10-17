@@ -16,8 +16,6 @@ Codes implemented for projects in the Digital Control course at the University o
 ## setup:
 
 > obs: `toolchain-xtensa-esp-elf @ 15.2.0+20251204 (required: platformio/toolchain-xtensa-esp-elf @ 15.2.0+20251204)` => vs do GCC é a `15.2.0`
->
-> versão do framework `esp-idf`: `6.0.1`
 
 - instalar driver ;
 - instalar ferramentas para a plataforma de desenvolvimento [**native**](https://docs.platformio.org/en/latest/platforms/native.html) (no Windows, por exemplo, instalar o [MSYS2](https://www.msys2.org/), seguindo seu guia de instalação);
@@ -25,3 +23,14 @@ Codes implemented for projects in the Digital Control course at the University o
 > obs:
 >
 > - pra fazer o upload de um firmware para a esp32, pelo PlatformIO: assim que aparecer `Connecting....`, pressionar e segurar o botão `BOOT` da esp32 até que a conexão se estabeleça;
+
+# valores de duty cycle pro prbs:
+
+D- = 10283 -> 11480 
+D+ = 14228 -> 15430
+
+comando no matlab para gerar o sinal PRBS:
+```
+u = idinput(N, 'PRBS', [0 .01], [u_min u_max]);
+u = idinput(31500, 'PRBS', [0 .01], [10283 14228]);
+```
