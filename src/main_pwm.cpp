@@ -5,20 +5,73 @@
  * is turned off and the cool down is logged.
  *
  * Serial output: CSV, one line per sample period. Every other line starts with '#'.
+ *
+ * The heater and LM35 drivers are copies of lib/heater and lib/lm35 at commit c33222f, so later
+ * changes to those libraries cannot change this test. Their interfaces come before the test
+ * settings and their implementations after `loop()`. Only lib/moving_slope is still included.
  */
 
 #include <Arduino.h>
 
+#include "esp_system.h" // esp_register_shutdown_handler()
+#include "soc/soc.h"    // APB_CLK_FREQ
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
 #include <inttypes.h>
 #include <math.h>
 
-#include <heater.h>
-#include <lm35.h>
 #include <moving_slope.h>
 
 /* the lines that are not CSV all start with '#', so a parser can tell them apart; the log ones also
    carry a level and a tag, the way the ESP-IDF log lines did */
 #define LOG_LINE(level, tag, fmt, ...) Serial.printf("# " level " " tag ": " fmt "\n", ##__VA_ARGS__)
+
+/* ------------------------------------------------------------------- heater.h ---------------- */
+/*
+    PWM drive of the heated load (GPIO32 -> TIP31C base), through the LEDC peripheral.
+    The duty is kept in counts of the PWM scale: [0, HEATER_PWM_FULL_DUTY], where the full scale is 100%.
+*/
+
+#define HEATER_PWM_GPIO       32 // GPIO32 ("D32")
+#define HEATER_PWM_CHANNEL    0  // LEDC channel for which the speed mode and timer are defined by the Arduino core
+#define HEATER_PWM_RESOLUTION 16 // duty cycle resolution, in bits
+#define HEATER_PWM_FREQ_HZ    1000
+
+#define HEATER_PWM_FULL_DUTY  (1u << HEATER_PWM_RESOLUTION) // 100% duty
+
+uint32_t heater_init(void);
+void     heater_off(void);
+void     heater_set_duty(uint32_t duty_counts);
+uint32_t heater_duty(void);
+
+float heater_duty_pct(uint32_t duty_counts);
+void  heater_duty_bin(uint32_t duty_counts, char out[HEATER_PWM_RESOLUTION + 1]);
+
+/* ------------------------------------------------------------------- lm35.h ------------------ */
+/*
+    The two LM35 sensors, ambient (Ta) and load (T). Each one is read many times per sample period,
+    on a fixed grid of RTOS ticks, and averaged.
+*/
+
+#define LM35_TAMB_GPIO        34 // GPIO34 ("D34"), ADC1 channel 6
+#define LM35_TPROC_GPIO       35 // GPIO35 ("D35"), ADC1 channel 7
+#define LM35_MV_PER_C         10.0f // the LM35 outputs 10 mV/°C
+
+#define LM35_SAMPLE_PERIOD_MS 1000 // Ti of the lab script
+#define LM35_READS_PER_SAMPLE 50   // num of equally spaced reads from each sensor every `LM35_SAMPLE_PERIOD_MS`
+
+/* one sample period: both sensors averaged over LM35_READS_PER_SAMPLE reads */
+struct lm35_sample_t {
+    uint32_t tamb_mv;
+    uint32_t tproc_mv;
+    float    t_amb_c;
+    float    t_proc_c;
+    int      late_reads; // reads whose instant had already passed when the task got to them
+};
+
+void          lm35_init(void);        // call it last in `setup()`: it also starts the grid the reads are paced on
+lm35_sample_t lm35_read_sample(void); // blocks for one sample period
 
 /* ------------------------------------------------------------------- duty walk --------------- */
 /* in counts of the 16 bit scale (65536 counts = 100%). The load is 3x 150R resistors in parallel, at 12 V */
@@ -191,4 +244,112 @@ void loop()
         stop_test("the duty walk reached the top of the PWM scale");
     else
         begin_plateau();
+}
+
+
+
+
+/* ------------------------------------------------------------------- heater.cpp -------------- */
+// the LEDC timer divides its source clock by `freq_hz`, and the duty resolution has to fit in that
+// quotient: freq_hz * 2**duty_resolution <= src_clk_freq. The fastest source on the esp32 is the
+// 80 MHz APB clock, so at 16 bit the frequency can't go past ~1220 Hz
+static_assert((uint64_t)HEATER_PWM_FREQ_HZ * HEATER_PWM_FULL_DUTY <= APB_CLK_FREQ,
+              "HEATER_PWM_FREQ_HZ and HEATER_PWM_RESOLUTION do not fit in the LEDC source clock");
+
+/* the duty in the LEDC registers, written only by `heater_off()` and `heater_set_duty()` */
+static uint32_t duty_counts_now;
+
+uint32_t heater_init(void)
+{
+    const uint32_t freq_hz = ledcSetup(HEATER_PWM_CHANNEL, HEATER_PWM_FREQ_HZ, HEATER_PWM_RESOLUTION);
+    if (freq_hz == 0)
+        return 0;
+    ledcAttachPin(HEATER_PWM_GPIO, HEATER_PWM_CHANNEL);
+    heater_off();
+
+    // covers esp_restart(), the one path the IDF documents these handlers for
+    if (esp_register_shutdown_handler(heater_off) != ESP_OK)
+        return 0;
+
+    return freq_hz;
+}
+
+/* --- the only way the heater is ever turned off. Safe to call at any time and more than once, and it
+       deliberately checks nothing */
+void heater_off(void)
+{
+    ledcWrite(HEATER_PWM_CHANNEL, 0); // 0% duty: the pin stays low, so the base gets no current
+    duty_counts_now = 0;
+}
+
+void heater_set_duty(uint32_t duty_counts)
+{
+    ledcWrite(HEATER_PWM_CHANNEL, duty_counts);
+    duty_counts_now = duty_counts;
+}
+
+uint32_t heater_duty(void)
+{
+    return duty_counts_now;
+}
+
+float heater_duty_pct(uint32_t duty_counts)
+{
+    return 100.0f * (float)duty_counts / (float)HEATER_PWM_FULL_DUTY;
+}
+
+/* --- the duty as HEATER_PWM_RESOLUTION binary digits, most significant first and zero padded, so the
+       bit pattern reads straight off the LEDC scale and every line keeps the same width. The full scale
+       itself needs one digit more, so it doesn't fit */
+void heater_duty_bin(uint32_t duty_counts, char out[HEATER_PWM_RESOLUTION + 1])
+{
+    for (int i = 0; i < HEATER_PWM_RESOLUTION; i++)
+        out[i] = ((duty_counts >> (HEATER_PWM_RESOLUTION - 1 - i)) & 1u) ? '1' : '0';
+    out[HEATER_PWM_RESOLUTION] = '\0';
+}
+
+/* ------------------------------------------------------------------- lm35.cpp ---------------- */
+#define LM35_ADC_ATTEN      ADC_0db // ~950 mV of full scale => ~95 °C, above anything the rig reaches
+#define READ_INTERVAL_TICKS (pdMS_TO_TICKS(LM35_SAMPLE_PERIOD_MS) / LM35_READS_PER_SAMPLE) // must be int
+
+// the reads can only be equally spaced if the interval between them is a whole number of RTOS ticks
+static_assert((LM35_SAMPLE_PERIOD_MS * configTICK_RATE_HZ) % (1000 * LM35_READS_PER_SAMPLE) == 0,
+              "LM35_SAMPLE_PERIOD_MS / LM35_READS_PER_SAMPLE must be a whole number of RTOS ticks");
+
+/* the fixed grid of ticks the reads are paced on */
+static TickType_t last_wake_time;
+
+void lm35_init(void)
+{
+    analogSetPinAttenuation(LM35_TAMB_GPIO,  LM35_ADC_ATTEN);
+    analogSetPinAttenuation(LM35_TPROC_GPIO, LM35_ADC_ATTEN);
+
+    last_wake_time = xTaskGetTickCount(); // must hold the current tick count before the first `xTaskDelayUntil()`
+}
+
+/* --- reads both LM35 sensors `LM35_READS_PER_SAMPLE` times, equally spaced over one sample period, and
+       averages each one */
+lm35_sample_t lm35_read_sample(void)
+{
+    lm35_sample_t s;
+    uint32_t      tamb_mv_sum = 0, tproc_mv_sum = 0;
+
+    s.late_reads = 0;
+    for (int i = 0; i < LM35_READS_PER_SAMPLE; i++) {
+        // waits for the next instant of a fixed grid of ticks; pdFALSE means that instant had already passed
+        if (xTaskDelayUntil(&last_wake_time, READ_INTERVAL_TICKS) == pdFALSE)
+            s.late_reads++;
+
+        // each read comes out calibrated: the core converts it with the eFuse calibration data, or
+        // with a default Vref of 1100 mV if the chip has none
+        tamb_mv_sum  += analogReadMilliVolts(LM35_TAMB_GPIO);
+        tproc_mv_sum += analogReadMilliVolts(LM35_TPROC_GPIO);
+    }
+
+    // rounded to the nearest mV
+    s.tamb_mv  = (tamb_mv_sum  + LM35_READS_PER_SAMPLE / 2) / LM35_READS_PER_SAMPLE;
+    s.tproc_mv = (tproc_mv_sum + LM35_READS_PER_SAMPLE / 2) / LM35_READS_PER_SAMPLE;
+    s.t_amb_c  = (float)s.tamb_mv  / LM35_MV_PER_C;
+    s.t_proc_c = (float)s.tproc_mv / LM35_MV_PER_C;
+    return s;
 }
