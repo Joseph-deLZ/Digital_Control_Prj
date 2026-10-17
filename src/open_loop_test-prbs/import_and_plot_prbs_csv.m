@@ -3,15 +3,15 @@
 % stacked plots that share the time axis: temperatures, T - Ta and duty cycle. It can run while the
 % logger is still writing the file, from a second MATLAB instance, since the logger holds the first.
 
-here  = fileparts(mfilename('fullpath'));
-files = dir(fullfile(here, 'prbs_response_*.csv'));
+here     = fileparts(mfilename('fullpath'));
+files    = dir(fullfile(here, 'prbs_response_*.csv'));
 assert(~isempty(files), 'no prbs_response_*.csv in %s', here);
-names = sort({files.name});  % the names carry the start time, so the last one is the newest
-f     = fullfile(here, names{end});
+names    = sort({files.name});  % the names carry the start time, so the last one is the newest
+csv_path = fullfile(here, names{end});
 
-opts = detectImportOptions(f, 'CommentStyle', '#');
-opts = setvartype(opts, {'prbs_state', 'duty_bin'}, 'string');
-prbs_table = readtable(f, opts);
+opts = detectImportOptions(csv_path, 'CommentStyle', '#');
+opts = setvartype(opts, {'prbs_state'}, 'string');
+prbs_table = readtable(csv_path, opts);
 
 t_h        = prbs_table.t_s / 3600;
 prbs_start = find(prbs_table.prbs_state ~= "--", 1);  % first sample whose duty the PRBS set

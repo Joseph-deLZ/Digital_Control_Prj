@@ -9,7 +9,9 @@
 
 #define LM35_TAMB_GPIO       34 // GPIO34 ("D34"), ADC1 channel 6
 #define LM35_TPROC_GPIO      35 // GPIO35 ("D35"), ADC1 channel 7
-#define LM35_ADC_ATTEN       ADC_2_5db // TODO: verificar/entender melhor as implicações de usar essa atenuação
+#define LM35_ADC_ATTEN       ADC_0db // 100 mV ~ 950 mV measurable input voltage range
+                                     // https://docs.espressif.com/projects/arduino-esp32/en/latest/api/adc.html#analogsetattenuation
+
 
 #define SAMPLE_PERIOD_MS     1000
 #define READS_PER_SAMPLE     50 // num of equally spaced samples from each sensor read every `SAMPLE_PERIOD_MS`
@@ -19,9 +21,9 @@
 #define PWM_CHANNEL          0     // LEDC channel
 #define PWM_FREQ_HZ          1000
 #define PWM_RESOLUTION_BITS  16
-#define PWM_PREHEAT_DUTY     11480 // ~17.52%, held until the load reaches PRBS_START_TEMP_C
+#define PWM_PREHEAT_DUTY     PRBS_LOW_LEVEL // held for `PRBS_START_TIME_S` before the PRBS starts
 
-#define PRBS_START_TEMP_C    54.0
+#define PRBS_START_TIME_S    (10 * 60) // time before PRBS starts
 
 // the reads can only be equally spaced if the interval between them is a whole number of RTOS ticks
 static_assert((SAMPLE_PERIOD_MS * configTICK_RATE_HZ) % (1000 * READS_PER_SAMPLE) == 0,
@@ -29,15 +31,6 @@ static_assert((SAMPLE_PERIOD_MS * configTICK_RATE_HZ) % (1000 * READS_PER_SAMPLE
 
 // at file scope because `setup()` and `loop()` share it: the fixed grid of ticks the reads are paced on
 static TickType_t last_wake_time;
-
-
-
-
-static void duty_to_bin(uint32_t duty, char out[PWM_RESOLUTION_BITS + 1]) {
-    for (int i = 0; i < PWM_RESOLUTION_BITS; i++)
-        out[i] = ((duty >> (PWM_RESOLUTION_BITS - 1 - i)) & 1) ? '1' : '0';
-    out[PWM_RESOLUTION_BITS] = '\0';
-}
 
 
 void setup() {
@@ -48,9 +41,9 @@ void setup() {
 
     ledcSetup(PWM_CHANNEL, PWM_FREQ_HZ, PWM_RESOLUTION_BITS);
     ledcAttachPin(PWM_GPIO, PWM_CHANNEL);
-    ledcWrite(PWM_CHANNEL, PWM_PREHEAT_DUTY);
+    ledcWrite(PWM_CHANNEL, PWM_PREHEAT_DUTY); // starts heating the load
 
-    Serial.printf("t_s,prbs_state,duty_counts,duty_bin,duty_pct,T_C,Ta_C,dT_C\n");
+    Serial.printf("t_s,prbs_state,duty_counts,duty_pct,T_C,Ta_C,dT_C\n");
 
     last_wake_time = xTaskGetTickCount(); // must hold the current tick count before the first `xTaskDelayUntil()`
 }
@@ -87,14 +80,11 @@ void loop() { // one sample period per call
 
     const uint32_t duty = ledcRead(PWM_CHANNEL);
 
-    char duty_bin[PWM_RESOLUTION_BITS + 1];
-    duty_to_bin(duty, duty_bin);
     const char *prbs_state = !prbs_started ? "--" : (duty == PRBS_HIGH_LEVEL ? "PRBS_HIGH" : "PRBS_LOW");
-    Serial.printf("%.1f,%s,%" PRIu32 ",%s,%.3f,%f,%f,%f\n",
+    Serial.printf("%.1f,%s,%" PRIu32 ",%.3f,%f,%f,%f\n",
                   millis() / 1e3,
                   prbs_state,
                   duty,
-                  duty_bin,
                   100.0 * duty / (1u << PWM_RESOLUTION_BITS),
                   lm35_tproc_out_mv / 10.0,
                    lm35_tamb_out_mv / 10.0,
@@ -102,11 +92,11 @@ void loop() { // one sample period per call
                 );
 
     if (!prbs_started) {
-        if (lm35_tproc_out_mv / 10.0 >= PRBS_START_TEMP_C) {
+        if (millis() >= PRBS_START_TIME_S * 1000UL) {
             prbs_started = 1;
             ledcWrite(PWM_CHANNEL, prbs_levels[0]);
-            Serial.printf("# I PWM GPIO32 (\"D32\"): the load reached %.1f C, the PRBS sets the duty from the next sample on\n",
-                          lm35_tproc_out_mv / 10.0);
+            Serial.printf("# I PWM GPIO32 (\"D32\"): preheat over with T - Ta = %.1f C, the PRBS sets the duty from the next sample on\n",
+                          lm35_tproc_out_mv / 10.0 - lm35_tamb_out_mv / 10.0);
         }
         return;
     }

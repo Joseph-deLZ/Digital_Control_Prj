@@ -1,13 +1,14 @@
 % Prj1CDig_m
 %
-% Controle PI Anti-WindUp de Processo Térmico
+% Controle PI Anti-WindUp de Processo T�rmico
 %
 % @AB ENE/UnB Condrole Digital
 
-% resposta do processo térmico ao sinal PRBS
+% resposta do processo t�rmico ao sinal PRBS
 load ma31500
 
-Ta=28;     % Temp. Ambiente - Entrada a ser medida em tempo-rea
+Ta=28;     % Temp. Ambiente - Entrada a ser medida em tempo-real
+
 W=0;       % Perturba��o
 Ts=1;       % Taxa de amostragem em s
 PO = 55;  % Ponto de Opera��o em �C
