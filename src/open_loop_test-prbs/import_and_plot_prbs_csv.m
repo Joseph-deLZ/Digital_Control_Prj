@@ -7,7 +7,9 @@ here     = fileparts(mfilename('fullpath'));
 files    = dir(fullfile(here, 'prbs_response_*.csv'));
 assert(~isempty(files), 'no prbs_response_*.csv in %s', here);
 names    = sort({files.name});  % the names carry the start time, so the last one is the newest
-csv_path = fullfile(here, names{end});
+%csv_path = fullfile(here, names{end});
+csv_path = 'C:\Users\jhdel\Digital_Control_Prj\src\open_loop_test-prbs\prbs_response_2026-10-12T17-52-33.csv';
+
 
 opts = detectImportOptions(csv_path, 'CommentStyle', '#');
 opts = setvartype(opts, {'prbs_state'}, 'string');
