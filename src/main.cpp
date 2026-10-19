@@ -1,26 +1,51 @@
+/* Closed loop: discrete anti-windup PI control of the heated load (Prj1CDig, part 8).
+ *
+ * The controller was designed in the z plane on the ZOH model of the plant (sim/Prj1CDig, part 6):
+ *     C(z) = KD (z - C_ZERO)/(z - 1),   Ts ~= Td/2
+ * and is run in the parallel form with a Forward Euler integrator, the same as Prj1CDig_d.slx (part 7):
+ *     u[k]   = KP e[k] + I[k]
+ *     I[k+1] = I[k] + KI_TS e[k]      only while the actuator is not saturated (anti-windup)
+ * with KP = KD and KI_TS = KI*Ts = KD (1 - C_ZERO). e is in °C and u in counts of the 16 bit PWM, the
+ * scale the plant model was identified in.
+ *
+ * The reference is a square wave around the operating point, as in the Simulink model. One CSV line is
+ * printed per sample period.
+ */
 #include <Arduino.h>
+
+#include <inttypes.h>
 
 #include "soc/soc.h" // APB_CLK_FREQ
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#define LM35_TAMB_GPIO           34 // GPIO34 ("D34"), ADC1 channel 6
-#define LM35_TPROC_GPIO          35 // GPIO35 ("D35"), ADC1 channel 7
-#define LM35_ADC_ATTEN           ADC_0db // 100 mV ~ 950 mV measurable input voltage range
-                                         // https://docs.espressif.com/projects/arduino-esp32/en/latest/api/adc.html#analogsetattenuation
-#define SAMPLE_PERIOD_MS         1000
-#define READS_PER_SAMPLE         50 // num of equally spaced samples from each sensor read every `SAMPLE_PERIOD_MS`
-#define READ_INTERVAL_TICKS      (pdMS_TO_TICKS(SAMPLE_PERIOD_MS) / READS_PER_SAMPLE) // must be int
+#define LM35_TAMB_GPIO       34 // GPIO34 ("D34"), ADC1 channel 6
+#define LM35_TPROC_GPIO      35 // GPIO35 ("D35"), ADC1 channel 7
+#define LM35_ADC_ATTEN       ADC_0db // 100 mV ~ 950 mV measurable input voltage range
+                                     // https://docs.espressif.com/projects/arduino-esp32/en/latest/api/adc.html#analogsetattenuation
 
-#define PWM_GPIO                 32 // GPIO32 ("D32")
-#define PWM_CHANNEL              0  // LEDC channel
-#define PWM_FREQ_HZ              1000
-#define PWM_RESOLUTION_BITS      16
+// sampling period of the controller, Ts. The design used Ts = Td/2 = 2.4325 s; 2430 ms is the closest whole
+// number of ms that keeps the reads on the RTOS tick grid, 0.1 % off
+#define SAMPLE_PERIOD_MS     2430
+// the reads of each sample are averaged over a short window at the end of the period, not over the whole
+// period: averaging over all of Ts delays the measurement by ~Ts/2, which the design does not account for
+// and which raises the overshoot from ~23 % to ~34 %. Over 200 ms the delay is ~0.1 s, negligible next to Td
+#define READS_PER_SAMPLE     50
+#define READ_INTERVAL_MS     20   // janela de 1 s, igual à identificação
+#define AVG_WINDOW_MS        (READS_PER_SAMPLE * READ_INTERVAL_MS)
 
-// the reads can only be equally spaced if the interval between them is a whole number of RTOS ticks
-static_assert((SAMPLE_PERIOD_MS * configTICK_RATE_HZ) % (1000 * READS_PER_SAMPLE) == 0,
-              "SAMPLE_PERIOD_MS / READS_PER_SAMPLE must be a whole number of RTOS ticks");
+// the reads can only be equally spaced if every interval is a whole number of RTOS ticks
+static_assert((READ_INTERVAL_MS * configTICK_RATE_HZ) % 1000 == 0,
+              "READ_INTERVAL_MS must be a whole number of RTOS ticks");
+static_assert(((SAMPLE_PERIOD_MS - AVG_WINDOW_MS) * configTICK_RATE_HZ) % 1000 == 0,
+              "SAMPLE_PERIOD_MS - AVG_WINDOW_MS must be a whole number of RTOS ticks");
+static_assert(AVG_WINDOW_MS < SAMPLE_PERIOD_MS, "the averaging window has to fit in one sample period");
+
+#define PWM_GPIO             32 // GPIO32 ("D32")
+#define PWM_CHANNEL          0  // LEDC channel
+#define PWM_FREQ_HZ          1000
+#define PWM_RESOLUTION_BITS  16
 
 // the LEDC timer divides its source clock by `freq_hz`, and the duty resolution has to fit in that
 // quotient: freq_hz * 2**duty_resolution <= src_clk_freq. The fastest source on the esp32 is the
@@ -28,18 +53,57 @@ static_assert((SAMPLE_PERIOD_MS * configTICK_RATE_HZ) % (1000 * READS_PER_SAMPLE
 static_assert((uint64_t)PWM_FREQ_HZ * (1u << PWM_RESOLUTION_BITS) <= APB_CLK_FREQ,
               "PWM_FREQ_HZ and PWM_RESOLUTION_BITS do not fit in the LEDC source clock");
 
-// the Arduino core turns ESP_LOGx into its own log_x, which prints nothing at the default CORE_DEBUG_LEVEL, so
-// the log lines are printed here in the ESP-IDF format: "<level> (<ms since boot>) <tag>: <message>"
-#define LOG_LINE(level, tag, fmt, ...) Serial.printf(level " (%lu) %s: " fmt "\n", millis(), tag, ##__VA_ARGS__)
+/* ------------------------------------------------------------------- controller --------------- */
+// C(z) = KD (z - C_ZERO)/(z - 1), design of part 6c: Mp ~ 23 %, Tp ~ 27 s
+#define CTRL_KD              1750.0f
+#define CTRL_C_ZERO          0.87f
+#define CTRL_KP              CTRL_KD                       // counts / °C
+#define CTRL_KI_TS           (CTRL_KD * (1.0f - CTRL_C_ZERO)) // counts / °C per sample (KI*Ts = 227.5)
+#define CTRL_U_MIN           0.0f
+#define CTRL_U_MAX           ((float)((1u << PWM_RESOLUTION_BITS) - 1)) // 65535, the `Sat` of the Simulink model
+#define CTRL_ANTIWINDUP      1  // 0 integrates even while saturated, to show the windup
 
-static const char *LM35_TAMB_TAG  = "LM35 Tamb  GPIO34 (\"D34\")";
-static const char *LM35_TPROC_TAG = "LM35 Tproc GPIO35 (\"D35\")";
-static const char *SAMPLING_TAG   = "sampling";
+/* ------------------------------------------------------------------- reference ---------------- */
+// square wave R = PO +/- REF_AMP_C, starting at the low level, as Ref4 of Prj1CDig.slx
+#define REF_PO_C             60.0f
+#define REF_AMP_C            5.0f
+#define REF_PERIOD_S         800
 
-// at file scope because `setup()` and `loop()` share it: the fixed grid of ticks the reads are paced on
-static TickType_t last_wake_time;
+typedef struct {
+    float integral; // I[k], in PWM counts
+} pi_state_t;
+
+typedef struct {
+    float u;         // u[k] before the saturation
+    float us;        // u[k] saturated: the duty that is applied
+    int   saturated; // us != u
+} pi_out_t;
+
+// at file scope because `setup()` and `loop()` share them
+static TickType_t last_wake_time; // the fixed grid of ticks the reads are paced on
+static pi_state_t pi = { 0.0f };  // starts empty, as the integrator of the Simulink model
 
 
+/* --- one sample of the anti-windup PI: e[k] -> u[k], and I[k] -> I[k+1] */
+static pi_out_t pi_step(pi_state_t *st, float e) {
+    pi_out_t out;
+    out.u  = CTRL_KP * e + st->integral;
+    out.us = out.u > CTRL_U_MAX ? CTRL_U_MAX : (out.u < CTRL_U_MIN ? CTRL_U_MIN : out.u);
+    out.saturated = out.us != out.u;
+
+    // Forward Euler: u[k] only depends on the integral of the past errors, so the decision of integrating
+    // e[k] can be taken after u[k] is known
+    if (!CTRL_ANTIWINDUP || !out.saturated)
+        st->integral += CTRL_KI_TS * e;
+
+    return out;
+}
+
+/* --- square wave reference at time `t_s` */
+static float reference_c(float t_s) {
+    const uint32_t half_periods = (uint32_t)(t_s / (REF_PERIOD_S / 2.0f));
+    return half_periods % 2 == 0 ? REF_PO_C - REF_AMP_C : REF_PO_C + REF_AMP_C;
+}
 
 
 void setup() {
@@ -48,12 +112,14 @@ void setup() {
     analogSetPinAttenuation(LM35_TAMB_GPIO,  LM35_ADC_ATTEN); // ADC unit 1 (implied by pins); bit width = 12 by default
     analogSetPinAttenuation(LM35_TPROC_GPIO, LM35_ADC_ATTEN); // ADC unit 1 (implied by pins); bit width = 12 by default
 
-    // the heater PWM is set up first and left off
+    // the heater PWM is set up first and left off; the controller sets it from the first sample on
     ledcSetup(PWM_CHANNEL, PWM_FREQ_HZ, PWM_RESOLUTION_BITS);
     ledcAttachPin(PWM_GPIO, PWM_CHANNEL);
-    ledcWrite(PWM_CHANNEL, 0); // starts heating the load
+    ledcWrite(PWM_CHANNEL, 0);
 
-    //Serial.printf("t_s,u,T_C,Ta_C,dT_C\n");
+    Serial.printf("# PI anti-windup: C(z) = %.1f (z - %.3f)/(z - 1), Ts = %d ms, KP = %.1f, KI*Ts = %.2f, anti-windup %s\n",
+                  CTRL_KD, CTRL_C_ZERO, SAMPLE_PERIOD_MS, CTRL_KP, CTRL_KI_TS, CTRL_ANTIWINDUP ? "on" : "off");
+    Serial.printf("t_s,R_C,T_C,Ta_C,e_C,u,duty_counts,I,saturated\n");
 
     last_wake_time = xTaskGetTickCount(); // must hold the current tick count before the first `xTaskDelayUntil()`
 }
@@ -63,10 +129,14 @@ void loop() { // one sample period per call
     int lm35_tamb_out_mv_sum = 0, lm35_tproc_out_mv_sum = 0,
         late_reads = 0;
 
-    /* --- read both LM35 sensors `READS_PER_SAMPLE` times, equally spaced over one sample period: */
+    // idle until the averaging window at the end of this period
+    if (xTaskDelayUntil(&last_wake_time, pdMS_TO_TICKS(SAMPLE_PERIOD_MS - AVG_WINDOW_MS)) == pdFALSE)
+        late_reads++;
+
+    /* --- read both LM35 sensors `READS_PER_SAMPLE` times, equally spaced over the averaging window: */
     for (int i = 0; i < READS_PER_SAMPLE; i++) {
         // waits for the next instant of a fixed grid of ticks; pdFALSE means that instant had already passed
-        if (xTaskDelayUntil(&last_wake_time, READ_INTERVAL_TICKS) == pdFALSE)
+        if (xTaskDelayUntil(&last_wake_time, pdMS_TO_TICKS(READ_INTERVAL_MS)) == pdFALSE)
             late_reads++;
 
         /* --- read both LM35 sensors */
@@ -74,20 +144,27 @@ void loop() { // one sample period per call
         lm35_tproc_out_mv_sum += analogReadMilliVolts(LM35_TPROC_GPIO); // calibrated value
     }
 
-    /* --- from here to the end of the loop the code runs between the last read of this period and the first
-           read of the next one, so it must take less than one read interval, or that next read will be late: */
+    /* --- from here to the end of the loop the code runs right after the last read of this period, so the
+           duty is updated ~immediately after the sample (the computation delay is negligible next to Ts): */
 
-    // the cast makes it a floating point division (int / int would truncate), so the mean keeps its fraction
-    // of a mV. At 0 dB the conversion is linear, so converting each read and then averaging matches averaging
-    // the raw reads and converting once, up to the rounding of each read to a whole mV
-    const double  lm35_tamb_out_mv = (double)lm35_tamb_out_mv_sum  / READS_PER_SAMPLE;
-    const double lm35_tproc_out_mv = (double)lm35_tproc_out_mv_sum / READS_PER_SAMPLE;
+    // the cast makes it a floating point division (int / int would truncate), so the mean keeps its fraction of a mV
+    const float  lm35_tamb_out_mv = (float)lm35_tamb_out_mv_sum  / READS_PER_SAMPLE;
+    const float lm35_tproc_out_mv = (float)lm35_tproc_out_mv_sum / READS_PER_SAMPLE;
 
-    //if (late_reads > 0)
-    //    LOG_LINE("W", SAMPLING_TAG, "%d of %d reads were late in this sample period", late_reads, READS_PER_SAMPLE);
+    const float t_s  = millis() / 1e3f;
+    const float r_c  = reference_c(t_s);
+    const float y_c  = lm35_tproc_out_mv / 10.0f; // LM35: 10 mV/°C
+    const float ta_c = lm35_tamb_out_mv  / 10.0f;
+    const float e_c  = r_c - y_c;
 
-    LOG_LINE("I", LM35_TAMB_TAG,  "%.2f mV |  temp.: %f °C",   lm35_tamb_out_mv,  lm35_tamb_out_mv / 10.0);
-    LOG_LINE("I", LM35_TPROC_TAG, "%.2f mV |  temp.: %f °C\n", lm35_tproc_out_mv, lm35_tproc_out_mv / 10.0);
-    //
-    
+    const float    integral = pi.integral; // I[k], before `pi_step()` advances it
+    const pi_out_t out      = pi_step(&pi, e_c);
+    const uint32_t duty     = (uint32_t)(out.us + 0.5f); // rounded to the nearest count
+    ledcWrite(PWM_CHANNEL, duty);
+
+    if (late_reads > 0)
+        Serial.printf("# W sampling: %d of %d waits were late in this sample period\n", late_reads, READS_PER_SAMPLE + 1);
+
+    Serial.printf("%.2f,%.1f,%.2f,%.2f,%.2f,%.1f,%" PRIu32 ",%.1f,%d\n",
+                  t_s, r_c, y_c, ta_c, e_c, out.u, duty, integral, out.saturated);
 }
