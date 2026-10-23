@@ -31,9 +31,9 @@ AmpW0 = AmpW0*.981/.654;
 
 %%%%%%%%%%%%%%%%%%%%
 % Identificação dos Parâmetros a partir dos Sinais Medidos
-um = tab.duty_counts; % valores do duty cycle do prbs
+um = prbs_table.duty_counts; % valores do duty cycle do prbs
 N  = length(um);
-y  = tab.dT_C;  % T_C - Ta_C [ºC]
+y  = prbs_table.dT_C;  % T_C - Ta_C [ºC]
 ym=y(:); % y -> diferença entre as temperaturas
 tm = 0:length(um)-1;tm=tm'; % OBS: já calculo no meu csv
 

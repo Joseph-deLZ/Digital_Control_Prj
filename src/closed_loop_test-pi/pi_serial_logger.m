@@ -1,15 +1,23 @@
 function pi_serial_logger(replay_file)
 % pi_serial_logger.m
-% closed loop test of the anti-windup PI (firmware main.cpp, env pi_control): writes each line the
-% ESP32 sends over the serial port to a new CSV file next to this one, as soon as it arrives, echoes
-% it to the command window and plots R, T, Ta and the PWM duty in real time. Ctrl+C, or closing the
-% figure, stops it.
+% closed loop test of the anti-windup PI: writes each line the ESP32 sends over the serial port to a
+% new CSV file in csv/, next to this one, as soon as it arrives, echoes it to the command window and
+% plots R, T, Ta and the PWM duty in real time, plus the cooler's duty W when the firmware drives
+% one. Ctrl+C, or closing the figure, stops it.
 %
 %   pi_serial_logger              logs and plots the board, live
 %   pi_serial_logger(csv_file)    replays a CSV logged before: plots it, nothing is written
 %
-% - the file is named after the start time, pi_response_<yyyy-MM-ddTHH-mm-ss>.csv: the date and
-%   the 'T' of ISO 8601, with '-' in place of the ':' Windows doesn't allow in file names
+% - DISTURBANCE, set before every live run, is the test the firmware on the board runs:
+%     'without'  no disturbance                         main.cpp                env esp32doit-devkit-v1
+%     'const'    cooler at a constant duty cycle W0     main_cooler.cpp         env cooler_test
+%     'triang'   cooler on a triangular wave around W0  main_cooler_triang.cpp  env cooler_triang_test
+%   it names the file. W is plotted from what the firmware says of its cooler: the '# cooler:' line,
+%   and for the triangular wave the w_counts column; a DISTURBANCE that doesn't match the board
+%   raises a warning
+% - the file is named after the start time and the test,
+%   cl_response_<yyyy-MM-ddTHH-mm-ss>_<DISTURBANCE>_W.csv: the date and the 'T' of ISO 8601, with
+%   '-' in place of the ':' Windows doesn't allow in file names
 % - starting the logger reboots the board, so the capture begins at the firmware's CSV header,
 %   and the test (integrator empty, square wave reference from its low level) starts over with it
 % - only one program at a time can hold the port: close the PlatformIO monitor before starting
@@ -18,19 +26,29 @@ function pi_serial_logger(replay_file)
 % a function rather than a script: onCleanup only runs when a function exits, and that is what
 % lets Ctrl+C still close the file
 
+% the test on the board (see above), set before every live run: 'without', 'const' or 'triang'
+DISTURBANCE = 'triang';
+
 PORT      = 'COM3';
 BAUD_RATE = 115200;
 DUTY_FULL = 2^16;   % 16 bit PWM: duty_counts / DUTY_FULL = duty cycle
 
 replay = nargin > 0;
 
-% CSV columns of the firmware: t_s,R_C,T_C,Ta_C,e_C,u,duty_counts,I,saturated
+% before the figure, the file and the port, so a run that can't be logged leaves nothing behind
+if ~replay && ~ismember(DISTURBANCE, {'without', 'const', 'triang'})
+    error('pi_serial_logger:disturbance', ...
+          'DISTURBANCE = ''%s'': it must be ''without'', ''const'' or ''triang''', DISTURBANCE);
+end
+
+% CSV columns of the firmware: t_s,R_C,T_C,Ta_C,e_C,u,duty_counts,I,saturated, and main_cooler_triang.cpp
+% adds w_counts, the cooler's duty
 plt = make_plot(replay);
 
 if replay
     rx_lines = readlines(replay_file);
     for i = 1:numel(rx_lines)
-        handle_row(plt, char(rx_lines(i)), DUTY_FULL);
+        plt = handle_row(plt, char(rx_lines(i)), DUTY_FULL);
     end
     drawnow
     return
@@ -38,7 +56,11 @@ end
 
 started  = datetime('now');
 here     = fileparts(mfilename('fullpath'));
-csv_file = fullfile(here, ['pi_response_' char(started, 'yyyy-MM-dd''T''HH-mm-ss') '.csv']);
+csv_dir  = fullfile(here, 'csv');
+if ~isfolder(csv_dir)
+    mkdir(csv_dir);
+end
+csv_file = fullfile(csv_dir, ['cl_response_' char(started, 'yyyy-MM-dd''T''HH-mm-ss') '_' DISTURBANCE '_W.csv']);
 
 % 'a' flushes after every write ('A' would not), so the file on disk keeps up with the port; and
 % two starts within the same second append to one file instead of overwriting it
@@ -79,7 +101,15 @@ while isvalid(plt.fig)
 
     fprintf(file, '%s\n', rx_line);
     fprintf('%s\n', rx_line);
-    handle_row(plt, rx_line, DUTY_FULL);
+    plt = handle_row(plt, rx_line, DUTY_FULL);
+
+    % the firmware's header ends at the CSV header line, after the cooler firmwares have announced
+    % their cooler: from then on the test the board runs is known
+    if startsWith(rx_line, 't_s,') && ~strcmp(plt.board, DISTURBANCE)
+        warning('pi_serial_logger:disturbance', ...
+                'the board runs the ''%s'' test, not DISTURBANCE = ''%s'': %s is misnamed', ...
+                plt.board, DISTURBANCE, csv_file);
+    end
 end
 end
 
@@ -106,17 +136,54 @@ legend(plt.ax_u, 'Location', 'southeast')
 % both axes get the same t, so their x limits follow the data together (linkaxes would freeze them
 % at the [0 1] they have before the first point)
 
+% what the firmware says of its cooler, set by add_cooler: the test it runs, the columns of its CSV
+% rows, the line of W, and the level of a constant W
+plt.board  = 'without';
+plt.n_cols = 9;
+plt.w      = [];
+plt.w0     = [];
 plt.replay = replay;
 end
 
 
-function handle_row(plt, rx_line, duty_full)
-% adds one CSV row of the firmware to the plot; the header, comments and warnings are skipped
-if isempty(rx_line) || rx_line(1) == '#' || ~isvalid(plt.fig)
+function plt = add_cooler(plt, rx_line)
+% reads the line the cooler firmwares announce their cooler with, before the CSV header, and adds W
+% to the plot; any other line is left alone
+%   main_cooler.cpp:         '# cooler: constant duty cycle 50.0 % (32768 of 65535 counts), 33 Hz PWM'
+%   main_cooler_triang.cpp:  '# cooler: triangular duty cycle 50.0 +/- 25.0 %, period 64.0 s, 33 Hz PWM'
+w_const  = sscanf(rx_line, '# cooler: constant duty cycle %f');
+w_triang = sscanf(rx_line, '# cooler: triangular duty cycle %f +/- %f %%, period %f');
+if isscalar(w_const)
+    plt.board = 'const';
+    plt.w0    = w_const;
+    name      = sprintf('W: duty do cooler (cte, %.1f %%)', w_const);
+elseif numel(w_triang) == 3
+    plt.board  = 'triang';
+    plt.n_cols = 10;   % w_counts, the duty the cooler is at in each sample
+    name       = sprintf('W: duty do cooler (%.1f \\pm %.1f %%, T_W = %.0f s)', w_triang);
+else
     return
 end
-v = sscanf(rx_line, '%f,%f,%f,%f,%f,%f,%f,%f,%f');
-if numel(v) ~= 9
+% on the duty axes: W is a duty cycle too, at the same % scale as the heater's
+plt.w = animatedline(plt.ax_u, 'Color', [0.3 0.75 0.93], 'LineStyle', '--', 'LineWidth', 1.2, ...
+                     'DisplayName', name);
+end
+
+
+function plt = handle_row(plt, rx_line, duty_full)
+% adds one CSV row of the firmware to the plot. The header, comments and warnings are skipped, but
+% for the line the firmware announces its cooler with, which adds W to the plot
+if isempty(rx_line) || ~isvalid(plt.fig)
+    return
+end
+if rx_line(1) == '#'
+    if isempty(plt.w)   % a reboot of the board repeats the cooler's line
+        plt = add_cooler(plt, rx_line);
+    end
+    return
+end
+v = sscanf(rx_line, '%f,%f,%f,%f,%f,%f,%f,%f,%f,%f');
+if numel(v) ~= plt.n_cols
     return   % the header line, or a row cut short by a reset
 end
 [t, r, y, ta, ~, u, duty, ~, saturated] = deal(v(1), v(2), v(3), v(4), v(5), v(6), v(7), v(8), v(9));
@@ -126,6 +193,11 @@ addpoints(plt.y,  t, y);
 addpoints(plt.ta, t, ta);
 addpoints(plt.u,  t, 100*u/duty_full);
 addpoints(plt.us, t, 100*duty/duty_full);
+if plt.n_cols == 10
+    addpoints(plt.w, t, 100*v(10)/duty_full);   % the triangular wave, as it was applied
+elseif ~isempty(plt.w)
+    addpoints(plt.w, t, plt.w0);
+end
 
 sat_txt = '';
 if saturated
