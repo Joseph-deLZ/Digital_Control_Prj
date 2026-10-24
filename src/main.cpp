@@ -1,4 +1,5 @@
-/* Closed loop: discrete anti-windup PI control of the heated load (Prj1CDig, part 8).
+/* Closed loop: discrete anti-windup PI control of the heated load (Prj1CDig, part 8), under the three disturbances
+ * of a 12 V cooler, in turn: none, constant and triangular.
  *
  * The controller was designed in the z plane on the ZOH model of the plant (sim/Prj1CDig, part 6):
  *     C(z) = KD (z - C_ZERO)/(z - 1),   Ts ~= Td/2
@@ -8,12 +9,21 @@
  * with KP = KD and KI_TS = KI*Ts = KD (1 - C_ZERO). e is in °C and u in counts of the 16 bit PWM, the
  * scale the plant model was identified in.
  *
- * The reference is a square wave around the operating point, as in the Simulink model. One CSV line is
- * printed per sample period.
+ * The reference is a square wave around the operating point, as in the Simulink model. The cooler runs one test per
+ * period of it, in the order of COOLER_SEQUENCE: off, no disturbance; a constant duty cycle W0; and W(t) = W0 + a
+ * triangular wave of amplitude A and period T_W. Then the sequence starts over, for as long as the test runs.
+ *
+ * The cooler's PWM drives the transistor that switches the fan's 12 V supply. A fan with no speed input (2-wire,
+ * and most 3-wire ones) is run like this, open loop, with low-frequency PWM:
+ * https://www.analog.com/en/resources/analog-dialogue/articles/how-to-control-fan-speed.html
+ * Its duty cycle is updated once per sample period, with the heater's.
+ *
+ * One CSV line is printed per sample period; its last two columns are the cooler's duty and test.
  */
 #include <Arduino.h>
 
 #include <inttypes.h>
+#include <math.h> // fabsf, fmodf
 
 #include "soc/soc.h" // APB_CLK_FREQ
 
@@ -53,6 +63,33 @@ static_assert(AVG_WINDOW_MS < SAMPLE_PERIOD_MS, "the averaging window has to fit
 static_assert((uint64_t)PWM_FREQ_HZ * (1u << PWM_RESOLUTION_BITS) <= APB_CLK_FREQ,
               "PWM_FREQ_HZ and PWM_RESOLUTION_BITS do not fit in the LEDC source clock");
 
+/* ------------------------------------------------------------------- cooler ------------------- */
+#define COOLER_PWM_GPIO            33 // GPIO33 ("D33")
+// the Arduino core runs channels 2n and 2n+1 on the same LEDC timer (timer = channel/2 % 4, esp32-hal-ledc.c),
+// and `ledcSetup()` reconfigures that timer: on channel 1 the cooler would also change the heater's frequency
+// and resolution
+#define COOLER_PWM_CHANNEL         2
+// low-frequency PWM, "typically 33Hz" for fans with no speed input (MAX31740 datasheet):
+// https://www.analog.com/media/en/technical-documentation/data-sheets/MAX31740.pdf
+#define COOLER_PWM_FREQ_HZ         33
+// W(t) = W0 + a triangular wave of amplitude A and period T_W: the duty cycle goes from W0 - A to W0 + A
+#define COOLER_DUTY_PERCENT        50.0f // W0, the duty of the constant test: sets the speed of the fan, and so the
+                                         // size of the disturbance
+#define COOLER_TRIANG_AMP_PERCENT  25.0f // A
+// T_W, the period of the cooler disturbance of Prj1CDig.slx (block Ref2, w0 = 0.0982 rad/s): ~26 samples
+#define COOLER_TRIANG_PERIOD_S     64.0f
+
+static_assert(COOLER_DUTY_PERCENT - COOLER_TRIANG_AMP_PERCENT >= 0.0f &&
+              COOLER_DUTY_PERCENT + COOLER_TRIANG_AMP_PERCENT <= 100.0f,
+              "the triangular wave of the cooler has to fit in 0 ~ 100 %");
+// same limit as the heater PWM
+static_assert((uint64_t)COOLER_PWM_FREQ_HZ * (1u << PWM_RESOLUTION_BITS) <= APB_CLK_FREQ,
+              "COOLER_PWM_FREQ_HZ and PWM_RESOLUTION_BITS do not fit in the LEDC source clock");
+// the fan current may couple a ripple at the cooler PWM frequency into the LM35 reads. The mean of the reads
+// cancels it if the averaging window holds whole periods of it and the read rate does not alias it to dc
+static_assert((COOLER_PWM_FREQ_HZ * AVG_WINDOW_MS) % 1000 == 0 && COOLER_PWM_FREQ_HZ % (1000 / READ_INTERVAL_MS) != 0,
+              "the mean of the reads does not cancel a ripple at COOLER_PWM_FREQ_HZ");
+
 /* ------------------------------------------------------------------- controller --------------- */
 // C(z) = KD (z - C_ZERO)/(z - 1), design of part 6c: Mp ~ 23 %, Tp ~ 27 s
 #define CTRL_KD              1750.0f
@@ -78,6 +115,17 @@ typedef struct {
     float us;        // u[k] saturated: the duty that is applied
     int   saturated; // us != u
 } pi_out_t;
+
+// the tests the cooler runs. The value goes in the w_mode column of the CSV and names the test there, whatever the
+// order they run in
+typedef enum {
+    COOLER_OFF        = 0, // W = 0, no disturbance
+    COOLER_CONSTANT   = 1, // W = W0
+    COOLER_TRIANGULAR = 2  // W = W0 + the triangular wave
+} cooler_mode_t;
+
+// the order the tests run in, one per period of the reference from t = 0, starting over after the last one
+static const cooler_mode_t COOLER_SEQUENCE[] = { COOLER_OFF, COOLER_CONSTANT, COOLER_TRIANGULAR };
 
 // at file scope because `setup()` and `loop()` share them
 static TickType_t last_wake_time; // the fixed grid of ticks the reads are paced on
@@ -105,6 +153,37 @@ static float reference_c(float t_s) {
     return half_periods % 2 == 0 ? REF_PO_C - REF_AMP_C : REF_PO_C + REF_AMP_C;
 }
 
+/* --- test the cooler runs at time `t_s`. It is taken from the same `t_s` as the reference, so it changes in the
+       sample the reference goes back to its low level */
+static cooler_mode_t cooler_mode(float t_s) {
+    const uint32_t periods = (uint32_t)(t_s / REF_PERIOD_S);
+    return COOLER_SEQUENCE[periods % (sizeof COOLER_SEQUENCE / sizeof COOLER_SEQUENCE[0])];
+}
+
+/* --- duty cycle of the cooler at time `t_s`, in %, in the test `mode` */
+static float cooler_duty_percent(cooler_mode_t mode, float t_s) {
+    switch (mode) {
+    case COOLER_CONSTANT:
+        return COOLER_DUTY_PERCENT;
+    case COOLER_TRIANGULAR: {
+        // the wave starts at W0 with the test, at the start of a period of the reference, and rises first, as a
+        // sine would. The phase is shifted by 1/4 of a period, so that |phase - 1/2| is 1/4 at the start (W0), 0 at
+        // T_W/4 (the peak, W0 + A) and 1/2 at 3 T_W/4 (the valley, W0 - A)
+        const float t_test_s = fmodf(t_s, REF_PERIOD_S);
+        const float phase    = fmodf(t_test_s / COOLER_TRIANG_PERIOD_S + 0.25f, 1.0f);
+        return COOLER_DUTY_PERCENT + COOLER_TRIANG_AMP_PERCENT * (1.0f - 4.0f * fabsf(phase - 0.5f));
+    }
+    case COOLER_OFF:
+    default:
+        return 0.0f;
+    }
+}
+
+/* --- duty cycle in % -> counts of the PWM, rounded to the nearest count */
+static uint32_t cooler_counts(float percent) {
+    return (uint32_t)(percent / 100.0f * ((1u << PWM_RESOLUTION_BITS) - 1) + 0.5f);
+}
+
 
 void setup() {
     Serial.begin(115200); // the `monitor_speed` of platformio.ini
@@ -117,9 +196,18 @@ void setup() {
     ledcAttachPin(PWM_GPIO, PWM_CHANNEL);
     ledcWrite(PWM_CHANNEL, 0);
 
+    // the cooler starts in the first test before the first sample, and follows the sequence from the first sample on
+    ledcSetup(COOLER_PWM_CHANNEL, COOLER_PWM_FREQ_HZ, PWM_RESOLUTION_BITS);
+    ledcAttachPin(COOLER_PWM_GPIO, COOLER_PWM_CHANNEL);
+    ledcWrite(COOLER_PWM_CHANNEL, cooler_counts(cooler_duty_percent(cooler_mode(0.0f), 0.0f)));
+
     Serial.printf("# PI anti-windup: C(z) = %.1f (z - %.3f)/(z - 1), Ts = %d ms, KP = %.1f, KI*Ts = %.2f, anti-windup %s\n",
                   CTRL_KD, CTRL_C_ZERO, SAMPLE_PERIOD_MS, CTRL_KP, CTRL_KI_TS, CTRL_ANTIWINDUP ? "on" : "off");
-    Serial.printf("t_s,R_C,T_C,Ta_C,e_C,u,duty_counts,I,saturated\n");
+    Serial.printf("# cooler: %d Hz PWM; w_mode %d = off, %d = constant %.1f %%, %d = triangular %.1f +/- %.1f %%, "
+                  "period %.1f s; one mode per %d s period of R\n",
+                  COOLER_PWM_FREQ_HZ, COOLER_OFF, COOLER_CONSTANT, COOLER_DUTY_PERCENT, COOLER_TRIANGULAR,
+                  COOLER_DUTY_PERCENT, COOLER_TRIANG_AMP_PERCENT, COOLER_TRIANG_PERIOD_S, REF_PERIOD_S);
+    Serial.printf("t_s,R_C,T_C,Ta_C,e_C,u,duty_cycle,I,saturated,w_counts,w_mode\n");
 
     last_wake_time = xTaskGetTickCount(); // must hold the current tick count before the first `xTaskDelayUntil()`
 }
@@ -162,9 +250,15 @@ void loop() { // one sample period per call
     const uint32_t duty     = (uint32_t)(out.us + 0.5f); // rounded to the nearest count
     ledcWrite(PWM_CHANNEL, duty);
 
+    // the cooler moves on in steps of Ts, outside the averaging window, so its duty is the same over all the reads
+    // of a sample; the CSV line holds the duty applied until the next sample
+    const cooler_mode_t w_mode   = cooler_mode(t_s);
+    const uint32_t      w_counts = cooler_counts(cooler_duty_percent(w_mode, t_s));
+    ledcWrite(COOLER_PWM_CHANNEL, w_counts);
+
     if (late_reads > 0)
         Serial.printf("# W sampling: %d of %d waits were late in this sample period\n", late_reads, READS_PER_SAMPLE + 1);
 
-    Serial.printf("%.2f,%.1f,%.2f,%.2f,%.2f,%.1f,%" PRIu32 ",%.1f,%d\n",
-                  t_s, r_c, y_c, ta_c, e_c, out.u, duty, integral, out.saturated);
+    Serial.printf("%.2f,%.1f,%.2f,%.2f,%.2f,%.1f,%" PRIu32 ",%.1f,%d,%" PRIu32 ",%d\n",
+                  t_s, r_c, y_c, ta_c, e_c, out.u, duty, integral, out.saturated, w_counts, w_mode);
 }
