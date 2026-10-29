@@ -1,4 +1,4 @@
-function serial_logger
+function pwm_serial_logger
 % serial_logger.m
 % open loop test of main_pwm.cpp: writes each line the ESP32 sends over the serial port to a new
 % CSV file in csv/, next to this one, as soon as it arrives, echoes it to the command window and
