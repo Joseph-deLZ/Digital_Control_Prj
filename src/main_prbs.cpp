@@ -5,7 +5,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#include "prbs_levels.h"
+#include "prbs_levels_2.h"
 
 #define LM35_TAMB_GPIO       34 // GPIO34 ("D34"), ADC1 channel 6
 #define LM35_TPROC_GPIO      35 // GPIO35 ("D35"), ADC1 channel 7
@@ -24,6 +24,10 @@
 #define PWM_PREHEAT_DUTY     PRBS_LOW_LEVEL // held for `PRBS_START_TIME_S` before the PRBS starts
 
 #define PRBS_START_TIME_S    (10 * 60) // time before PRBS starts
+#define PRBS_END_HOLD_TIME_S (10 * 60) // time the last level is held after the PRBS ends; then the heater is turned off
+
+#define PRBS_SAMPLE_COUNT    (PRBS_LEVEL_COUNT * PRBS_HOLD_SAMPLES) // samples whose duty the PRBS sets
+#define HEATER_OFF_SAMPLE    (PRBS_SAMPLE_COUNT + PRBS_END_HOLD_TIME_S * 1000 / SAMPLE_PERIOD_MS) // counted like `sample_idx`
 
 // the reads can only be equally spaced if the interval between them is a whole number of RTOS ticks
 static_assert((SAMPLE_PERIOD_MS * configTICK_RATE_HZ) % (1000 * READS_PER_SAMPLE) == 0,
@@ -80,7 +84,9 @@ void loop() { // one sample period per call
 
     const uint32_t duty = ledcRead(PWM_CHANNEL);
 
-    const char *prbs_state = !prbs_started ? "--" : (duty == PRBS_HIGH_LEVEL ? "PRBS_HIGH" : "PRBS_LOW");
+    // "--" whenever the PRBS does not set the duty: the preheat, the hold of its last level and the heater off
+    const int   prbs_running = prbs_started && sample_idx < PRBS_SAMPLE_COUNT;
+    const char *prbs_state   = !prbs_running ? "--" : (duty == PRBS_HIGH_LEVEL ? "PRBS_HIGH" : "PRBS_LOW");
     Serial.printf("%.1f,%s,%" PRIu32 ",%.3f,%f,%f,%f\n",
                   millis() / 1e3,
                   prbs_state,
@@ -101,9 +107,16 @@ void loop() { // one sample period per call
         return;
     }
 
-    // after the last level nothing is written, so the duty stays at it
+    // after the last level nothing is written for `PRBS_END_HOLD_TIME_S`, so the duty stays at it; then the heater
+    // is turned off for good
     sample_idx++;
     const uint32_t level_idx = sample_idx / PRBS_HOLD_SAMPLES;
     if (sample_idx % PRBS_HOLD_SAMPLES == 0 && level_idx < PRBS_LEVEL_COUNT)
         ledcWrite(PWM_CHANNEL, prbs_levels[level_idx]);
+
+    if (sample_idx == HEATER_OFF_SAMPLE) {
+        ledcWrite(PWM_CHANNEL, 0);
+        Serial.printf("# I PWM GPIO32 (\"D32\"): last PRBS level held for %d s after the PRBS, the heater is off from the next sample on\n",
+                      PRBS_END_HOLD_TIME_S);
+    }
 }
