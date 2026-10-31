@@ -84,9 +84,10 @@ void loop() { // one sample period per call
 
     const uint32_t duty = ledcRead(PWM_CHANNEL);
 
-    // "--" whenever the PRBS does not set the duty: the preheat, the hold of its last level and the heater off
-    const int   prbs_running = prbs_started && sample_idx < PRBS_SAMPLE_COUNT;
-    const char *prbs_state   = !prbs_running ? "--" : (duty == PRBS_HIGH_LEVEL ? "PRBS_HIGH" : "PRBS_LOW");
+    // "--" whenever no level of the PRBS is on the output: the preheat before it, and the heater off at the
+    // end. The last level, held for `PRBS_END_HOLD_TIME_S` after the sequence, is still the PRBS acting
+    const int   prbs_acting = prbs_started && sample_idx < HEATER_OFF_SAMPLE;
+    const char *prbs_state  = !prbs_acting ? "--" : (duty == PRBS_HIGH_LEVEL ? "PRBS_HIGH" : "PRBS_LOW");
     Serial.printf("%.1f,%s,%" PRIu32 ",%.3f,%f,%f,%f\n",
                   millis() / 1e3,
                   prbs_state,
