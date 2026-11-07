@@ -63,11 +63,11 @@ void  heater_duty_bin(uint32_t duty_counts, char out[HEATER_PWM_RESOLUTION + 1])
 
 /* one sample period: both sensors averaged over LM35_READS_PER_SAMPLE reads */
 struct lm35_sample_t {
-    uint32_t tamb_mv;
-    uint32_t tproc_mv;
-    float    t_amb_c;
-    float    t_proc_c;
-    int      late_reads; // reads whose instant had already passed when the task got to them
+    float tamb_mv;
+    float tproc_mv;
+    float t_amb_c;
+    float t_proc_c;
+    int   late_reads; // reads whose instant had already passed when the task got to them
 };
 
 void          lm35_init(void);        // call it last in `setup()`: it also starts the grid the reads are paced on
@@ -346,10 +346,11 @@ lm35_sample_t lm35_read_sample(void)
         tproc_mv_sum += analogReadMilliVolts(LM35_TPROC_GPIO);
     }
 
-    // rounded to the nearest mV
-    s.tamb_mv  = (tamb_mv_sum  + LM35_READS_PER_SAMPLE / 2) / LM35_READS_PER_SAMPLE;
-    s.tproc_mv = (tproc_mv_sum + LM35_READS_PER_SAMPLE / 2) / LM35_READS_PER_SAMPLE;
-    s.t_amb_c  = (float)s.tamb_mv  / LM35_MV_PER_C;
-    s.t_proc_c = (float)s.tproc_mv / LM35_MV_PER_C;
+    // the cast makes it a floating point division (an integer one would truncate), so the mean keeps its
+    // fraction of a mV
+    s.tamb_mv  = (float)tamb_mv_sum  / LM35_READS_PER_SAMPLE;
+    s.tproc_mv = (float)tproc_mv_sum / LM35_READS_PER_SAMPLE;
+    s.t_amb_c  = s.tamb_mv  / LM35_MV_PER_C;
+    s.t_proc_c = s.tproc_mv / LM35_MV_PER_C;
     return s;
 }

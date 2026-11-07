@@ -5,7 +5,7 @@ function pwm_serial_logger
 % plots T_C, Ta and the duty in real time. Ctrl+C, or closing the figure, stops it and saves the
 % figure in figures/, next to csv/.
 %
-% - the CSV and the figure are named after the start time, op_pwm_test_<yyyy-MM-ddTHH-mm-ss>, with
+% - the CSV and the figure are named after the start time, ol_pwm_test_<yyyy-MM-ddTHH-mm-ss>, with
 %   the extensions .csv and .fig: the date and the 'T' of ISO 8601, with '-' in place of the ':'
 %   Windows doesn't allow in file names
 % - starting the logger reboots the board, so the capture begins at the firmware's banner and
@@ -25,7 +25,7 @@ started = datetime('now');
 % PlatformIO monitor, say) leaves no empty CSV or figure behind
 port    = serialport(PORT, BAUD_RATE);  % lines sent by the firmware end in LF by default
 
-name     = ['op_pwm_test_' char(started, 'yyyy-MM-dd''T''HH-mm-ss')];
+name     = ['ol_pwm_test_' char(started, 'yyyy-MM-dd''T''HH-mm-ss')];
 here     = fileparts(mfilename('fullpath'));
 csv_dir  = fullfile(here, 'csv');
 fig_dir  = fullfile(here, 'figures');

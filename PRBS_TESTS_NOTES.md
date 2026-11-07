@@ -74,6 +74,29 @@ firmware
 
 
 ---
+#### coleta de 02/11 (LARA):
+> ``
+
+
+setup:
+- **notebook na tomada?:** sim
+- **capacitor entre Vcc e GND?:** 0,1 uF
+
+ambiente:
+- **Ta:** ~27,33 °C
+
+firmware
+- **D- (~55 ºC):** 11660
+- **D+ (~65 ºC):** 16190
+
+- **N (média móvel):**  50
+- **período (média móvel):**  200 ms
+- **atenuação:**  `ADC_0db`
+- **banda passante do PRBS:**  `[0 1/500]`
+- **média:**  em ponto flutuante (correta agr!)
+
+
+---
 #### coleta de --/-- (local):
 > ``
 
@@ -94,6 +117,7 @@ firmware
 - **período (média móvel)*:** 
 - **atenuação:** 
 - **banda passante do PRBS(*2):** 
+- **média:** 
 
 
 ---

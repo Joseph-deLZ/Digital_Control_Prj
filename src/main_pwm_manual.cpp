@@ -33,9 +33,7 @@ static_assert((READ_INTERVAL_MS * configTICK_RATE_HZ) % 1000 == 0,
 #define PWM_RESOLUTION_BITS  16
 #define PWM_MAX_COUNTS       ((1u << PWM_RESOLUTION_BITS) - 1) // 65535 = 100 %
 
-// the duty the heater starts at, in counts of the 16 bit PWM: set it here, by hand. A duty sent over the serial port
-// replaces it while the board runs
-#define HEATER_DUTY_COUNTS   11580 // ~17.7 %
+#define HEATER_DUTY_COUNTS   11500 // the duty cycle the heater starts at, in counts of the 16 bit PWM
 
 static_assert(HEATER_DUTY_COUNTS <= PWM_MAX_COUNTS, "the heater duty has to fit in the PWM scale");
 

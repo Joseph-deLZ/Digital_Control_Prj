@@ -16,7 +16,7 @@ function pwm_manual_serial_logger
 %   are fewer. Each has its mean written on it, and how many samples that is in the legend, above
 %   the axes. The CSV gets them too, in three columns after the firmware's: T_C_movavg, Ta_C_movavg
 %   and dT_C_movavg, the same as movmean(x, [N-1 0]) over the firmware's columns
-% - the CSV and the figure are named after the start time, manual_op_pwm_test_<yyyy-MM-ddTHH-mm-ss>,
+% - the CSV and the figure are named after the start time, manual_ol_pwm_test_<yyyy-MM-ddTHH-mm-ss>,
 %   with the extensions .csv and .fig: the date and the 'T' of ISO 8601, with '-' in place of the ':'
 %   Windows doesn't allow in file names
 % - starting the logger reboots the board, so the capture begins at the firmware's banner and CSV
@@ -51,7 +51,7 @@ started = datetime('now');
 % PlatformIO monitor, say) leaves no empty CSV or figure behind
 port    = serialport(PORT, BAUD_RATE);  % lines end in LF both ways: the firmware's, and writeline's
 
-name     = ['manual_op_pwm_test_' char(started, 'yyyy-MM-dd''T''HH-mm-ss')];
+name     = ['manual_ol_pwm_test_' char(started, 'yyyy-MM-dd''T''HH-mm-ss')];
 here     = fileparts(mfilename('fullpath'));
 csv_dir  = fullfile(here, 'csv');
 fig_dir  = fullfile(here, 'figures');

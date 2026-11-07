@@ -74,10 +74,10 @@ void loop() { // one sample period per call
     /* --- from here to the end of the loop the code runs between the last read of this period and the first
            read of the next one, so it must take less than one read interval, or that next read will be late: */
 
-    // rounded to the nearest mV
-    // TODO: verificar novamente a necessidade de `+ READS_PER_SAMPLE / 2`
-    const uint32_t  lm35_tamb_out_mv = ( lm35_tamb_out_mv_sum + READS_PER_SAMPLE / 2) / READS_PER_SAMPLE;
-    const uint32_t lm35_tproc_out_mv = (lm35_tproc_out_mv_sum + READS_PER_SAMPLE / 2) / READS_PER_SAMPLE;
+    // the cast makes it a floating point division (an integer one would truncate), so the mean keeps its
+    // fraction of a mV
+    const float  lm35_tamb_out_mv = (float) lm35_tamb_out_mv_sum / READS_PER_SAMPLE;
+    const float lm35_tproc_out_mv = (float)lm35_tproc_out_mv_sum / READS_PER_SAMPLE;
 
     if (late_reads > 0)
         Serial.printf("# W sampling: %d of %d reads were late in this sample period\n", late_reads, READS_PER_SAMPLE);
