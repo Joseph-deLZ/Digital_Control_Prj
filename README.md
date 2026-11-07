@@ -5,7 +5,7 @@ Codes implemented for projects in the Digital Control course at the University o
 
 > both the videos were recorded in portuguese
 
-- video for the 1st half of the project (Prj 1): ["CDig Prj 1 2026.2 - group 8"]() (<- add)
+- video for the 1st half of the project (Prj 1): ["VidProjDig1"](https://www.youtube.com/watch?v=SV38nW7DeqE)
 - video for the 2nd half of the project (Prj 2): ["CDig Prj 1 2026.2 - group 8"]() (<- add)
 
 ## fora do repo:
