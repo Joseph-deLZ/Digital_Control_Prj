@@ -13,12 +13,13 @@ clear; clc;
 
 %%%%%%%%%%%%%%%%%%%%
 % Modelo P2DZ identificado (mesmo de Prj1CDig_p4_sisotool.m)
-% <<<<< substituir pelos valores finais da identificação >>>>>
-Kp  = 0.0017888;
-Tp1 = 41.65;
-Tp2 = 10.55;
-Td  = 4.865;
-Tz  = 13.008;
+% Identificação de 02/11 (src/open_loop_test-prbs/
+% system_identification_2026-11-02T19-12-58.m): 77 % treino, fit 93,5 %
+Kp  = 0.0021229;
+Tp1 = 308.43;
+Tp2 = 33.25;
+Td  = 4.508;
+Tz  = 253.29;
 
 % Forma modal usada pelo bloco Processo Térmico
 Am = (Tz - Tp1)/(Tp2 - Tp1);
@@ -27,8 +28,8 @@ Bm = 1 - Am;
 %%%%%%%%%%%%%%%%%%%%
 % Controlador PI contínuo - design final da parte 4b
 % C(s) = K*(s + z)/s  ->  KP = K,  KI = K*z
-K  = 1750;
-z  = 0.07;
+K  = 1550;
+z  = 0.06;
 KP = K;
 KI = K*z;
 
@@ -133,6 +134,41 @@ pasta = fullfile(fileparts(mfilename('fullpath')), 'resultados');
 if ~exist(pasta, 'dir'), mkdir(pasta); end
 exportgraphics(fig, fullfile(pasta, 'p5_antiwindup.png'), 'Resolution', 200);
 writetable(resultados, fullfile(pasta, 'p5_resultados.csv'));
+
+%%%%%%%%%%%%%%%%%%%%
+% Versão compacta para o relatório (uma coluna do IFAC): sem x com
+% Anti-WindUp sobrepostos, temperatura (acima) e PWM aplicado (abaixo)
+fig2 = figure(52); clf
+theme(fig2, "light")
+fig2.Units = 'centimeters';
+fig2.Position = [2 2 8.4 6];
+tl = tiledlayout(fig2, 2, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
+cor = {[0.85 0.33 0.10], [0 0.45 0.74]};   % sem AW: laranja; com AW: azul
+
+ax = nexttile(tl);
+plot(ax, res(1).t, res(1).R, 'k', 'LineWidth', 0.8), hold(ax, 'on')
+for c = 1:2
+    plot(ax, res(c).t, res(c).Y, 'Color', cor{c}, 'LineWidth', 0.8)
+end
+for c = 1:2   % pico da partida de cada caso
+    text(ax, 140, Y_pico_partida(c), ...
+         strrep(sprintf('%.1f ºC', Y_pico_partida(c)), '.', ','), 'Color', cor{c})
+end
+hold(ax, 'off'), grid(ax, 'on'), xlim(ax, [0 3600]), ylim(ax, [45 85])
+ylabel(ax, 'R, Y / ºC')
+lg = legend(ax, 'R', 'sem AW', 'com AW', 'NumColumns', 3);
+lg.Layout.Tile = 'north';   % legenda numa faixa acima dos gráficos
+
+ax = nexttile(tl);
+for c = 1:2
+    plot(ax, res(c).t, 100*res(c).Us/Sat, 'Color', cor{c}, 'LineWidth', 0.6), hold(ax, 'on')
+end
+hold(ax, 'off'), grid(ax, 'on'), xlim(ax, [0 3600]), ylim(ax, [-5 105])
+ylabel(ax, 'PWM aplicado / %'), xlabel(ax, 'Tempo / s')
+
+set(findall(fig2, '-property', 'FontSize'), 'FontSize', 7)
+exportgraphics(fig2, fullfile(pasta, 'p5_antiwindup_coluna.png'), 'Resolution', 300);
+exportgraphics(fig2, fullfile(pasta, 'p5_antiwindup_coluna.pdf'), 'ContentType', 'vector');
 fprintf('Salvo em %s\n', pasta);
 
 % Para ver os scopes do modelo: open_system('Prj1CDig') e rode o sim.

@@ -12,12 +12,13 @@ clear; clc;
 
 %%%%%%%%%%%%%%%%%%%%
 % Modelo P2DZ identificado (mesmo de Prj1CDig_p4_sisotool.m)
-% <<<<< substituir pelos valores finais da identificação >>>>>
-Kp  = 0.0017888;
-Tp1 = 41.65;
-Tp2 = 10.55;
-Td  = 4.865;
-Tz  = 13.008;
+% Identificação de 02/11 (src/open_loop_test-prbs/
+% system_identification_2026-11-02T19-12-58.m): 77 % treino, fit 93,5 %
+Kp  = 0.0021229;
+Tp1 = 308.43;
+Tp2 = 33.25;
+Td  = 4.508;
+Tz  = 253.29;
 
 s = tf('s');
 G = Kp*(Tz*s + 1)/((Tp1*s + 1)*(Tp2*s + 1));
@@ -27,10 +28,10 @@ G.InputDelay = Td;
 % Designs guardados no sisotool (Store). Preencher z e K de cada um;
 % designs com K = NaN são ignorados.
 %           nome                    z        K
-designs = { '1 - analítico (4a)',   0.126,   1452
-            '2',                    0.10,    800
-            '3',                    0.085,   1480
-            '4 - ajustado (4b)',    0.07,    1750 };
+designs = { '1 - analítico (4a)',   0.1166,  1451
+            '2',                    0.10,    1300
+            '3',                    0.08,    1400
+            '4 - ajustado (4b)',    0.06,    1550 };
 
 designs = designs(~isnan([designs{:,3}]), :);
 nD = size(designs, 1);
@@ -58,7 +59,7 @@ for i = 1:nD
     yd = step(T_dy, tf_sim);
     u  = step(T_ru, tf_sim);
 
-    info = stepinfo(y, tf_sim);
+    info = stepinfo(y, tf_sim, 1);   % valor final 1: o integrador zera o erro em regime
     KP(i) = K(i);   KI(i) = K(i)*z(i);
     Mp(i) = info.Overshoot;   Tpk(i) = info.PeakTime;   ts(i) = info.SettlingTime;
     pico_dy(i) = max(abs(yd));   pico_u(i) = max(u);

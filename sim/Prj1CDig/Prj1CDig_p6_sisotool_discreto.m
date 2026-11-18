@@ -16,12 +16,13 @@ clear; clc;
 
 %%%%%%%%%%%%%%%%%%%%
 % Modelo P2DZ identificado (mesmo de Prj1CDig_p4_sisotool.m)
-% <<<<< substituir pelos valores finais da identificação >>>>>
-Kp  = 0.0017888;
-Tp1 = 41.65;
-Tp2 = 10.55;
-Td  = 4.865;
-Tz  = 13.008;
+% Identificação de 02/11 (src/open_loop_test-prbs/
+% system_identification_2026-11-02T19-12-58.m): 77 % treino, fit 93,5 %
+Kp  = 0.0021229;
+Tp1 = 308.43;
+Tp2 = 33.25;
+Td  = 4.508;
+Tz  = 253.29;
 
 s = tf('s');
 G = Kp*(Tz*s + 1)/((Tp1*s + 1)*(Tp2*s + 1));
@@ -68,10 +69,10 @@ Kd = 1/abs((zd - c)/(zd - 1)*Gzd);     % condição de módulo
 fprintf('fase do PI = %.2f graus  ->  zero em z = %.4f\n', rad2deg(phiC), c);
 fprintf('Kd = %.4g\n', Kd);
 
-% O posicionamento exato do polo dominante dá Mp ~ 55 %, pelo mesmo motivo
-% da parte 4: zeros de malha fechada próximos do polo dominante.
-% Ajuste (c), obtido por varredura de c e Kd (Mp ~ 23 %, Tp ~ 27 s, ts ~ 66 s):
-% c = 0.87; Kd = 1750;
+% O posicionamento exato do polo dominante dá Mp ~ 51 %, pelo mesmo motivo
+% da parte 4: zero de malha fechada do PI próximo do polo dominante.
+% Ajuste (c), obtido por varredura de c e Kd (Mp ~ 18 %, Tp ~ 29 s, ts ~ 65 s):
+% c = 0.89; Kd = 1550;
 
 Cz = Kd*(z - c)/(z - 1);
 
@@ -89,7 +90,7 @@ fprintf('KP = %.4g   KI = %.4g\n', KP, KI);
 % (ss evita os avisos de atraso discreto do feedback com tf)
 Gss = ss(Gz);
 
-C4 = 1750*(s + 0.07)/s;               % PI contínuo, design final da parte 4b
+C4 = 1550*(s + 0.06)/s;              % PI contínuo, design final da parte 4b
 C4z = c2d(C4, Ts, 'tustin');          % mesmo PI, só discretizado
 
 projetos = {'6 - discreto (sisotool)',  Cz

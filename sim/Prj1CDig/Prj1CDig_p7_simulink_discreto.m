@@ -19,12 +19,13 @@ clear; clc;
 
 %%%%%%%%%%%%%%%%%%%%
 % Modelo P2DZ identificado (mesmo de Prj1CDig_p4_sisotool.m)
-% <<<<< substituir pelos valores finais da identificação >>>>>
-Kp  = 0.0017888;
-Tp1 = 41.65;
-Tp2 = 10.55;
-Td  = 4.865;
-Tz  = 13.008;
+% Identificação de 02/11 (src/open_loop_test-prbs/
+% system_identification_2026-11-02T19-12-58.m): 77 % treino, fit 93,5 %
+Kp  = 0.0021229;
+Tp1 = 308.43;
+Tp2 = 33.25;
+Td  = 4.508;
+Tz  = 253.29;
 
 Am = (Tz - Tp1)/(Tp2 - Tp1);
 Bm = 1 - Am;
@@ -34,12 +35,12 @@ Bm = 1 - Am;
 Ts = Td/2;
 
 % PI contínuo - design final da parte 4b: C(s) = K*(s + a)/s
-KPc = 1750;
-KIc = 1750*0.07;
+KPc = 1550;
+KIc = 1550*0.06;
 
 % PI discreto - design final da parte 6c: C(z) = Kd*(z - c)/(z - 1)
-Kd  = 1750;
-c   = 0.87;
+Kd  = 1550;
+c   = 0.89;
 KPd = Kd;
 KId = Kd*(1 - c)/Ts;
 

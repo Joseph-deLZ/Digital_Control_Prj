@@ -14,12 +14,13 @@ clear; clc;
 
 %%%%%%%%%%%%%%%%%%%%
 % Modelo P2DZ identificado (procest)
-% <<<<< substituir pelos valores finais da identificação >>>>>
-Kp  = 0.0017888;
-Tp1 = 41.65;
-Tp2 = 10.55;
-Td  = 4.865;
-Tz  = 13.008;
+% Identificação de 02/11 (src/open_loop_test-prbs/
+% system_identification_2026-11-02T19-12-58.m): 77 % treino, fit 93,5 %
+Kp  = 0.0021229;
+Tp1 = 308.43;
+Tp2 = 33.25;
+Td  = 4.508;
+Tz  = 253.29;
 
 s = tf('s');
 G = Kp*(Tz*s + 1)/((Tp1*s + 1)*(Tp2*s + 1));
@@ -59,10 +60,11 @@ K = 1/abs((sd + z)/sd*Gsd);
 fprintf('fase do PI = %.2f graus  ->  zero em s = -%.5f\n', rad2deg(phiC), z);
 fprintf('K = %.4g\n', K);
 
-% O posicionamento exato do polo dominante dá Mp ~ 50 %, pois os zeros de
-% malha fechada (-z do PI e -1/Tz da planta) ficam próximos dele.
-% Ajuste (b), obtido por varredura de z e K (Mp ~ 23 %, Tp ~ 30 s, ts ~ 62 s):
-% z = 0.07; K = 1550;
+% O posicionamento exato do polo dominante dá Mp ~ 47 %, pois o zero de
+% malha fechada do PI (-z) fica próximo dele (o zero da planta, -1/Tz,
+% praticamente cancela o polo lento -1/Tp1).
+% Ajuste (b), obtido por varredura de z e K (Mp ~ 19 %, Tp ~ 30 s, ts ~ 61 s):
+% z = 0.06; K = 1550;
 
 C = K*(s + z)/s;
 

@@ -35,12 +35,12 @@
 #define LM35_ADC_ATTEN       ADC_0db // 100 mV ~ 950 mV measurable input voltage range
                                      // https://docs.espressif.com/projects/arduino-esp32/en/latest/api/adc.html#analogsetattenuation
 
-// sampling period of the controller, Ts. The design used Ts = Td/2 = 2.4325 s; 2430 ms is the closest whole
-// number of ms that keeps the reads on the RTOS tick grid, 0.1 % off
-#define SAMPLE_PERIOD_MS     2430
+// sampling period of the controller, Ts. The design used Ts = Td/2 = 4.508/2 = 2.254 s (model identified on
+// 2026-11-02), a whole number of ms, so the reads stay on the RTOS tick grid
+#define SAMPLE_PERIOD_MS     2254
 // the reads of each sample are averaged over a short window at the end of the period, not over the whole
 // period: averaging over all of Ts delays the measurement by ~Ts/2, which the design does not account for
-// and which raises the overshoot from ~23 % to ~34 %. Over 200 ms the delay is ~0.1 s, negligible next to Td
+// and which raises the overshoot. Over the window the delay is ~half of it, small next to Td
 #define READS_PER_SAMPLE     50
 #define READ_INTERVAL_MS     20   // janela de 1 s, igual à identificação
 #define AVG_WINDOW_MS        (READS_PER_SAMPLE * READ_INTERVAL_MS)
@@ -76,7 +76,7 @@ static_assert((uint64_t)PWM_FREQ_HZ * (1u << PWM_RESOLUTION_BITS) <= APB_CLK_FRE
 #define COOLER_DUTY_PERCENT        50.0f // W0, the duty of the constant test: sets the speed of the fan, and so the
                                          // size of the disturbance
 #define COOLER_TRIANG_AMP_PERCENT  25.0f // A
-// T_W, the period of the cooler disturbance of Prj1CDig.slx (block Ref2, w0 = 0.0982 rad/s): ~26 samples
+// T_W, the period of the cooler disturbance of Prj1CDig.slx (block Ref2, w0 = 0.0982 rad/s): ~28 samples
 #define COOLER_TRIANG_PERIOD_S     64.0f
 
 static_assert(COOLER_DUTY_PERCENT - COOLER_TRIANG_AMP_PERCENT >= 0.0f &&
@@ -91,11 +91,11 @@ static_assert((COOLER_PWM_FREQ_HZ * AVG_WINDOW_MS) % 1000 == 0 && COOLER_PWM_FRE
               "the mean of the reads does not cancel a ripple at COOLER_PWM_FREQ_HZ");
 
 /* ------------------------------------------------------------------- controller --------------- */
-// C(z) = KD (z - C_ZERO)/(z - 1), design of part 6c: Mp ~ 23 %, Tp ~ 27 s
-#define CTRL_KD              1750.0f
-#define CTRL_C_ZERO          0.87f
+// C(z) = KD (z - C_ZERO)/(z - 1), design of part 6c: Mp ~ 18 %, Tp ~ 29 s
+#define CTRL_KD              1550.0f
+#define CTRL_C_ZERO          0.89f
 #define CTRL_KP              CTRL_KD                       // counts / °C
-#define CTRL_KI_TS           (CTRL_KD * (1.0f - CTRL_C_ZERO)) // counts / °C per sample (KI*Ts = 227.5)
+#define CTRL_KI_TS           (CTRL_KD * (1.0f - CTRL_C_ZERO)) // counts / °C per sample (KI*Ts = 170.5)
 #define CTRL_U_MIN           0.0f
 #define CTRL_U_MAX           ((float)((1u << PWM_RESOLUTION_BITS) - 1)) // 65535, the `Sat` of the Simulink model
 #define CTRL_ANTIWINDUP      1  // 0 integrates even while saturated, to show the windup
