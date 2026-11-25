@@ -9,7 +9,12 @@ function prj2_serial_logger(replay_file)
 %     cooler's duty W, all in % of the PWM;
 % marking where each test of the cooler starts. Once the test passes t = 3000 s it shows Mp, Tp, Tr
 % and ts of the reference step at t = 2800 s and the ISE over 2100 < t < 3000 s, as the roteiro asks
-% (steps 8 and 12). Ctrl+C, or closing the figure, stops it and saves the figure in figures/.
+% (steps 8 and 12). While the cooler is on its triangular wave, it also shows the amplitudes at w0 of
+% Ta and of T - R over the last two periods of the wave: how much of the fan reaches the ambient
+% sensor and the temperature. Ctrl+C, or closing the figure, stops it and saves the figure in figures/.
+%
+% It also logs main_prj2_triang.cpp (env prj2_triang), the triangular phase alone at a constant
+% reference: same CSV columns, no reference step, so no Mp, Tp, Tr, ts or ISE.
 %
 %   prj2_serial_logger              logs and plots the board, live
 %   prj2_serial_logger(csv_file)    replays a CSV logged before: plots it, nothing is written
@@ -135,7 +140,9 @@ plt.w_mode     = NaN;   % w_mode of the last row: where it changes, a test start
 plt.replay     = replay;
 plt.t_step     = t_step;
 plt.t_ise      = t_ise;
-plt.data       = zeros(0, 3);   % t, R, T: what the metrics are computed from
+plt.data       = zeros(0, 4);   % t, R, T, Ta: what the metrics are computed from
+plt.w0         = 2*pi/64;       % rad/s, the frequency of the cooler's triangular wave (T_W = 64 s in the firmware)
+plt.n_periodos = 2;             % periods of it the amplitudes at w0 are fitted over
 plt.done       = false;         % metrics shown
 end
 
@@ -174,21 +181,31 @@ addpoints(plt.u,    t, 100*U/duty_full);
 addpoints(plt.us,   t, 100*duty/duty_full);
 addpoints(plt.we,   t, 100*we/duty_full);
 addpoints(plt.w,    t, 100*w/duty_full);
-plt.data(end + 1, :) = [t r y];
+plt.data(end + 1, :) = [t r y ta];
 
 sat_txt = '';
 if saturated
     sat_txt = '  |  SATURADO';
 end
 if ~plt.done
-    title(plt.ax_t, sprintf('t = %.0f s  |  R = %.1f ºC  |  T = %.2f ºC  |  Ta = %.2f ºC  |  duty = %.1f %%  |  W = %.1f %%%s', ...
-                            t, r, y, ta, 100*duty/duty_full, 100*w/duty_full, sat_txt))
+    linha = sprintf('t = %.0f s  |  R = %.1f ºC  |  T = %.2f ºC  |  Ta = %.2f ºC  |  duty = %.1f %%  |  W = %.1f %%%s', ...
+                    t, r, y, ta, 100*duty/duty_full, 100*w/duty_full, sat_txt);
+    if w_mode == 2
+        % with the triangular wave on: how much of it reaches Ta and T - R, over its last periods
+        [a_ta, a_e] = amplitude_w0(plt.data, plt.w0, plt.n_periodos);
+        linha = {linha, sprintf('amplitude em w0 nos últimos %d períodos do cooler:  Ta = %.2f ºC  |  T - R = %.2f ºC', ...
+                                plt.n_periodos, a_ta, a_e)};
+    end
+    title(plt.ax_t, linha)
 end
 
-% the metrics, once the ISE window is over
+% the metrics, once the ISE window is over (only if the test has the reference step of main_prj2.cpp)
 if ~plt.done && t >= plt.t_ise(2)
     plt.done = true;
     m = metricas(plt.data, plt.t_step, plt.t_ise);
+    if isnan(m.t0)
+        return
+    end
     txt = sprintf('Degrau de %.0f s: Mp = %.1f %%  |  Tp = %.1f s  |  Tr = %.1f s  |  ts = %.1f s  |  ISE (%g-%g s) = %.0f', ...
                   m.t0, m.Mp, m.Tp, m.Tr, m.ts, plt.t_ise, m.ISE);
     title(plt.ax_t, txt)
@@ -198,6 +215,23 @@ end
 if ~plt.replay
     drawnow limitrate
 end
+end
+
+
+function [a_ta, a_e] = amplitude_w0(data, w0, n_periodos)
+% amplitudes of the components at w0 of Ta and of T - R over the last n_periodos periods of the cooler, by least
+% squares on a sine and a cosine at w0 plus a constant: the read noise, much larger sample to sample, averages out
+t = data(:,1);
+j = t >= t(end) - n_periodos*2*pi/w0;
+if nnz(j) < 10
+    a_ta = NaN;  a_e = NaN;
+    return
+end
+tj = t(j);
+M  = [ones(size(tj)) sin(w0*tj) cos(w0*tj)];
+c  = M \ [data(j,4), data(j,3) - data(j,2)];
+a_ta = hypot(c(2,1), c(3,1));
+a_e  = hypot(c(2,2), c(3,2));
 end
 
 
