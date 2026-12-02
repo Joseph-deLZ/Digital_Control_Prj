@@ -1,50 +1,51 @@
 % Prj2CDig_p2_simulink
 %
-% Parte 2, passo 5 do roteiro: verificação do projeto de
-% Prj2CDig_p1_projeto.m no Prj2CDig.slx, nas 4 combinações com / sem
-% Anti-WindUp e com / sem observador de perturbações (ObsW).
+% Part 2, step 5 of the roteiro: check of the design of
+% Prj2CDig_p1_projeto.m in Prj2CDig.slx, in the 4 combinations with / without
+% Anti-WindUp and with / without the disturbance observer (ObsW).
 %
-% Gera Prj2CDig_zoh.slx a partir do Prj2CDig.slx (o original não é
-% alterado): o observador do modelo usa a discretização de Euler
-% (ganhos Ts/Tp1, Ts/Tp2, Am*Ts/Tp1 e Bm*Ts/Tp2); na cópia esses 4 ganhos
-% passam a ser os do ZOH exato, o modelo em que o projeto foi feito.
+% Generates Prj2CDig_zoh.slx from Prj2CDig.slx (the original is not
+% changed): the observer of the model uses the Euler discretization
+% (gains Ts/Tp1, Ts/Tp2, Am*Ts/Tp1 and Bm*Ts/Tp2); in the copy these 4 gains
+% become those of the exact ZOH, the model the design was made on.
 %
-% Métricas como no roteiro: Mp, Tp, Tr e ts no degrau de referência de
-% t = 2800 s (55 -> 65 ºC), ISE em 2100 < t < 3000 s. Figuras e tabela em
+% Metrics as in the roteiro: Mp, Tp, Tr and ts on the reference step at
+% t = 2800 s (55 -> 65 ºC), ISE over 2100 < t < 3000 s. Figures and table in
 % sim/Prj2CDig/resultados/.
 %
-% Rode antes Prj2CDig_p1_projeto.m (deixa K, Ki, Nb, L e Lo no workspace).
+% Run Prj2CDig_p1_projeto.m first (it leaves K, Ki, Nb, L and Lo in the workspace).
 %
-% Grupo 8, especificações da parte 1: P.O. = 60 ºC, Mp = 30 %, Tp = 30 s; w0 = 0,098 rad/s
+% Group 8, specs of part 2: P.O. = 60 ºC, Mp <= 25 %, Tr (10-90 %) <= 15 s,
+% ts (2 %) < 100 s; w0 = 0.098 rad/s
 
 if ~exist('K', 'var') || ~exist('Lo', 'var')
     run(fullfile(fileparts(mfilename('fullpath')), 'Prj2CDig_p1_projeto.m'));
 end
 
 %%%%%%%%%%%%%%%%%%%%
-% Condições de simulação (as de Prj2CDig_m.m, com o nosso P.O. e PWM)
+% Simulation conditions (those of Prj2CDig_m.m, with our P.O. and PWM)
 Ta    = 28;          % ºC
-PO    = 60;         % ºC: a referência é PO +/- 5 ºC (onda quadrada de 800 s)
-Sat   = 2^16 - 1;    % PWM de 16 bits
+PO    = 60;         % ºC: the reference is PO +/- 5 ºC (square wave of 800 s)
+Sat   = 2^16 - 1;    % 16 bit PWM
 AmpW0 = 0.02*0.981/0.654;
 
-% processo começa em equilíbrio com Ta (no Prj2CDig_m.m começa em 0 ºC)
+% the process starts in equilibrium with Ta (in Prj2CDig_m.m it starts at 0 ºC)
 x1i = Ta*Tp1;  x2i = Ta*Tp2;  xii = AmpW0;
 
 %%%%%%%%%%%%%%%%%%%%
-% Gera Prj2CDig_zoh.slx: ganhos do observador de Euler -> ZOH exato
+% Generates Prj2CDig_zoh.slx: gains of the observer from Euler -> exact ZOH
 pasta_mdl = fileparts(mfilename('fullpath'));
 mdl_o = 'Prj2CDig';
 mdl   = 'Prj2CDig_zoh';
 if ~exist(fullfile(pasta_mdl, [mdl '.slx']), 'file')
     load_system(mdl_o);
-    save_system(mdl_o, fullfile(pasta_mdl, [mdl '.slx']));   % passa a ser mdl
+    save_system(mdl_o, fullfile(pasta_mdl, [mdl '.slx']));   % it becomes mdl
     troca = { 'Ts/Tp1',     '1 - exp(-Ts/Tp1)'
               'Ts/Tp2',     '1 - exp(-Ts/Tp2)'
               'Am*Ts/Tp1',  'Am*(1 - exp(-Ts/Tp1))'
               'Bm*Ts/Tp2',  'Bm*(1 - exp(-Ts/Tp2))' };
     for i = 1:size(troca, 1)
-        % só no nível de cima: o processo contínuo usa outras expressões
+        % top level only: the continuous process uses other expressions
         b = find_system(mdl, 'SearchDepth', 1, 'BlockType', 'Gain', 'Gain', troca{i,1});
         assert(numel(b) == 1, 'esperava 1 bloco com ganho %s, achei %d', troca{i,1}, numel(b));
         set_param(b{1}, 'Gain', troca{i,2});
@@ -55,9 +56,9 @@ if ~exist(fullfile(pasta_mdl, [mdl '.slx']), 'file')
 end
 
 %%%%%%%%%%%%%%%%%%%%
-% Simulações. Nas chaves manuais, '1' = entrada de cima: Anti-WindUp '1'
-% = sem (compara U com U), ObsW '1' = sem (terra)
-%           nome                    Anti-WindUp  ObsW
+% Simulations. In the manual switches, '1' = the upper input: Anti-WindUp '1'
+% = without (compares U with U), ObsW '1' = without (ground)
+%           name                    Anti-WindUp  ObsW
 casos = { 'com AW, com ObsW',       '0',         '0'
           'com AW, sem ObsW',       '0',         '1'
           'sem AW, com ObsW',       '1',         '0'
@@ -83,7 +84,7 @@ for k = 1:nC
 end
 
 %%%%%%%%%%%%%%%%%%%%
-% Métricas
+% Metrics
 Caso = string(casos(:,1));
 [Mp, Tp, Tr, ts, ISE, residuo] = deal(zeros(nC,1));
 for k = 1:nC
@@ -91,14 +92,14 @@ for k = 1:nC
     [Mp(k), Tp(k), Tr(k), ts(k)] = metricas(t, Y, 2800, PO - 5, PO + 5);
     j = t >= 2100 & t < 3000;
     ISE(k) = trapz(t(j), (R(j) - Y(j)).^2);
-    j = t >= 2500 & t < 2795;     % W oscilante, longe das trocas de R
+    j = t >= 2500 & t < 2795;     % W oscillating, away from the changes of R
     residuo(k) = max(abs(R(j) - Y(j)));
 end
 resultados = table(Caso, Mp, Tp, Tr, ts, ISE, residuo);
 disp(resultados)
 
 %%%%%%%%%%%%%%%%%%%%
-% Figura: com ObsW (esquerda) x sem ObsW (direita), ambos com Anti-WindUp
+% Figure: with ObsW (left) x without ObsW (right), both with Anti-WindUp
 fig = figure(21); clf
 theme(fig, "light")
 for col = 1:2
@@ -125,11 +126,11 @@ if ~exist(pasta, 'dir'), mkdir(pasta); end
 exportgraphics(fig, fullfile(pasta, 'p2_simulink.png'), 'Resolution', 200);
 writetable(resultados, fullfile(pasta, 'p2_resultados.csv'));
 fprintf('Salvo em %s\n', pasta);
-close_system(mdl, 0);   % o registro de sinais marca o modelo como alterado
+close_system(mdl, 0);   % the signal logging marks the model as changed
 
 %%%%%%%%%%%%%%%%%%%%
 function [Mp, Tp, Tr, ts] = metricas(t, Y, t0, y0, y1)
-% Mp, Tp, Tr (10-90 %) e ts (2 %) do degrau y0 -> y1 em t0, até 3000 s
+% Mp, Tp, Tr (10-90 %) and ts (2 %) of the step y0 -> y1 at t0, up to 3000 s
 j = t >= t0 & t < 3000;
 tj = t(j) - t0;  s = (Y(j) - y0)/(y1 - y0);
 [smax, m] = max(s);
@@ -141,7 +142,7 @@ if fora(end), ts = Inf; elseif any(fora), ts = tj(find(fora, 1, 'last') + 1); el
 end
 
 function registra_sinais(mdl)
-% Liga o registro de R, Y, U, Us, We, Ta e W (só na memória)
+% Turns on the logging of R, Y, U, Us, We, Ta and W (in memory only)
 proc = find_system(mdl, 'SearchDepth', 1, 'RegExp', 'on', 'Name', '^Processo');
 sinais = { 'R',   [mdl '/Manual Switch4']
            'Y',   proc{1}

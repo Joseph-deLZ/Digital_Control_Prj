@@ -2,7 +2,7 @@
  * cooler on its triangular wave, to test the rejection of the triangular disturbance and how much the fan reaches the
  * ambient sensor, while the sensors are moved around between runs.
  *
- * The controller, its gains (src/prj2_ganhos.h) and the CSV columns are the same as main_prj2.cpp, so
+ * The controller, its gains (include/prj2_ctrl_gains.h) and the CSV columns are the same as main_prj2.cpp, so
  * src/closed_loop_test-ss/prj2_serial_logger.m logs and plots it. Only the time line changes:
  *     t <  T_WARMUP_S   R = PO, cooler at the constant duty W0: T settles at PO and the integral takes up the mean
  *                       cooling of the fan, so the triangular phase starts from rest
@@ -25,7 +25,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#include "prj2_ganhos.h"
+#include "prj2_ctrl_gains.h"
 
 #define LM35_TAMB_GPIO       34 // GPIO34 ("D34"), ADC1 channel 6
 #define LM35_TPROC_GPIO      35 // GPIO35 ("D35"), ADC1 channel 7
@@ -34,7 +34,8 @@
 
 // sampling period of the controller, Ts = Td/2 = 2.254 s, a whole number of ms, so the reads stay on the RTOS tick grid
 #define SAMPLE_PERIOD_MS     2254
-static_assert(SAMPLE_PERIOD_MS == (int)(PRJ2_TS_S * 1000.0f + 0.5f), "SAMPLE_PERIOD_MS is not the Ts of prj2_ganhos.h");
+static_assert(SAMPLE_PERIOD_MS == (int)(PRJ2_TS_S * 1000.0f + 0.5f),
+              "SAMPLE_PERIOD_MS is not the Ts of prj2_ctrl_gains.h");
 // the reads of each sample are averaged over a short window at the end of the period, as in main_prj2.cpp
 #define READS_PER_SAMPLE     50
 #define READ_INTERVAL_MS     20   // window of 1 s, as in the identification
@@ -63,7 +64,7 @@ static_assert((uint64_t)PWM_FREQ_HZ * (1u << PWM_RESOLUTION_BITS) <= APB_CLK_FRE
 #define COOLER_PWM_FREQ_HZ         33 // low-frequency PWM for fans with no speed input
 #define COOLER_DUTY_PERCENT        50.0f // W0: sets the speed of the fan, and so the size of the disturbance
 #define COOLER_TRIANG_AMP_PERCENT  10.0f // A
-// T_W = 2 pi/w0, the w0 of the observer (prj2_ganhos.h): 64 s
+// T_W = 2 pi/w0, the w0 of the observer (include/prj2_ctrl_gains.h): 64 s
 #define COOLER_TRIANG_PERIOD_S     64.0f
 
 static_assert(COOLER_DUTY_PERCENT - COOLER_TRIANG_AMP_PERCENT >= 0.0f &&
