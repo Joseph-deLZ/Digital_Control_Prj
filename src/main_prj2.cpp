@@ -75,7 +75,7 @@ static_assert((uint64_t)PWM_FREQ_HZ * (1u << PWM_RESOLUTION_BITS) <= APB_CLK_FRE
 #define COOLER_PWM_FREQ_HZ         33 // low-frequency PWM for fans with no speed input
 #define COOLER_DUTY_PERCENT        50.0f // W0: sets the speed of the fan, and so the size of the disturbance
 #define COOLER_TRIANG_AMP_PERCENT  10.0f // A
-// T_W = 2 pi/w0, the w0 of the observer (prj2_ganhos.h): 64 s
+// T_W = 2 pi/w0, the w0 of the observer (include/prj2_ctrl_gains.h): 64 s
 #define COOLER_TRIANG_PERIOD_S     64.0f
 
 static_assert(COOLER_DUTY_PERCENT - COOLER_TRIANG_AMP_PERCENT >= 0.0f &&
