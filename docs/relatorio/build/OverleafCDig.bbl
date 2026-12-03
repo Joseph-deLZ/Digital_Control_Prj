@@ -1,0 +1,60 @@
+\begin{thebibliography}{7}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\providecommand{\urlprefix}{URL }
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi:\discretionary{}{}{}#1}\else
+  \providecommand{\doi}{doi:\discretionary{}{}{}\begingroup
+  \urlstyle{rm}\Url}\fi
+
+\bibitem[{Bauchspiess(2026{\natexlab{a}})}]{Bauchspiess:Prj1CDig}
+Bauchspiess, A. (2026{\natexlab{a}}).
+\newblock {Prj1CDig -- Controle PI Anti-Windup de Processo T\'ermico}.
+\newblock \urlprefix\url{https://www.ene.unb.br/adolfo/Lectures/CDig/}.
+\newblock Roteiro de laborat\'orio, ENE0167 Controle Digital. Departamento de
+  Engenharia El\'etrica, Universidade de Bras\'ilia.
+
+\bibitem[{Bauchspiess(2026{\natexlab{b}})}]{Bauchspiess:Prj2CDig}
+Bauchspiess, A. (2026{\natexlab{b}}).
+\newblock {Prj2CDig -- Controle digital PI Anti-Windup de Processo T\'ermico
+  com Atenua\c{c}\~ao de Perturba\c{c}\~oes Triangulares}.
+\newblock \urlprefix\url{https://www.ene.unb.br/adolfo/Lectures/CDig/}.
+\newblock Roteiro de laborat\'orio, ENE0167 Controle Digital. Departamento de
+  Engenharia El\'etrica, Universidade de Bras\'ilia.
+
+\bibitem[{{onsemi}(2017)}]{onsemi:TIP31C}
+{onsemi} (2017).
+\newblock \emph{{TIP31A, TIP31C -- NPN Epitaxial Silicon Transistor}}.
+\newblock Semiconductor Components Industries, LLC.
+\newblock \urlprefix\url{https://www.onsemi.com/pdf/datasheet/tip31c-d.pdf}.
+\newblock Datasheet, rev.~2.
+
+\bibitem[{{Texas Instruments}(2017)}]{TI:LM35DZ}
+{Texas Instruments} (2017).
+\newblock \emph{{LM35 Precision Centigrade Temperature Sensors}}.
+\newblock Texas Instruments, Dallas, TX.
+\newblock \urlprefix\url{https://www.ti.com/lit/ds/symlink/lm35.pdf}.
+\newblock Datasheet, rev.~H.
+
+\bibitem[{{The MathWorks, Inc.}(2026{\natexlab{a}})}]{MathWorks:compare}
+{The MathWorks, Inc.} (2026{\natexlab{a}}).
+\newblock {compare}.
+\newblock
+  \urlprefix\url{https://www.mathworks.com/help/ident/ref/compare.html}.
+\newblock MATLAB System Identification Toolbox.
+
+\bibitem[{{The MathWorks, Inc.}(2026{\natexlab{b}})}]{MathWorks:idinput}
+{The MathWorks, Inc.} (2026{\natexlab{b}}).
+\newblock {idinput}.
+\newblock
+  \urlprefix\url{https://www.mathworks.com/help/ident/ref/idinput.html}.
+\newblock MATLAB System Identification Toolbox.
+
+\bibitem[{{The MathWorks, Inc.}(2026{\natexlab{c}})}]{MathWorks:procest}
+{The MathWorks, Inc.} (2026{\natexlab{c}}).
+\newblock {procest}.
+\newblock
+  \urlprefix\url{https://www.mathworks.com/help/ident/ref/procest.html}.
+\newblock MATLAB System Identification Toolbox.
+
+\end{thebibliography}

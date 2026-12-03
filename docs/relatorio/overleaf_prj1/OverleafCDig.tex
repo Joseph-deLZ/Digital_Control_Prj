@@ -1,0 +1,533 @@
+%===============================================================================
+% Template Projeto CDig - adaptado de SBAI/IFAC
+% Relatorio ENE0167 Controle Digital 2026.1 - Processo Termico
+% Template for IFAC meeting papers
+% Copyright (c) 2007-2008 International Federation of Automatic Control
+%===============================================================================
+\documentclass[a4paper]{ifacconf}
+
+\usepackage{xcolor}
+\usepackage{graphicx,amsmath,url}      % include this line if your document contains figures
+\usepackage[round]{natbib}             % required for bibliography
+%
+\usepackage{multirow}
+\usepackage{xfrac}
+\usepackage{float}  % [H]: fixa a figura no ponto do texto
+%===============================================================================
+
+
+% ===============================================================
+% Choose the language of the manuscript.
+% If in English, choose
+% \def\portugues{0}
+%
+% If in Portuguese or Spanish, choose
+% \def\portugues{1}
+\def\portugues{1}
+% ===============================================================
+
+% If the above line is commented, it is assumed manuscript in English:
+\ifx\portugues\undefined
+\def\portugues{0}
+\fi
+
+
+\if\portugues0
+   \usepackage[english]{babel}
+  \else
+   \usepackage[spanish,brazil,english]{babel}
+\fi
+
+
+
+\usepackage[T1]{fontenc}
+%\usepackage{inputenc}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage{ae}
+
+
+\if\portugues1
+% =====================================================================
+% If the manuscript is in Spanish, please change the texts adequatelly.
+% =====================================================================
+ \newtheorem{teorema}[thm]{{\em Teorema}}{ }
+ \newtheorem{lema}[thm]{{\em Lema}}{ }
+ \newtheorem{corolario}[thm]{{\em Corolário}}{ }
+ \newenvironment{prova}{{\bf Prova.}}{ }
+% ===============================================================
+\fi
+
+\begin{document}
+
+
+\if\portugues1
+
+% =====================================================================
+% USE THIS PART IF THE TEXT IS IN PORTUGUES OR SPANISH
+% =====================================================================
+\selectlanguage{brazil}
+
+\begin{frontmatter}
+
+\collab{ENE0167 2026.2 Controle Digital - Prof. Adolfo Bauchspiess}
+
+\title{Controle PI Anti-Windup Digital de Processo Térmico}% FIXME(Prj2): com Observador de Perturbações Triangulares
+
+
+
+
+\author[First]{José Henrique de L. Zeferino}
+\author[Second]{Lucas Sena de Almeida}
+
+\address[First]{190125985, Engenharia Mecatrônica, UnB, jh.delucas@gmail.com}
+\address[Second]{190112310, Engenharia Mecatrônica, luca.sa@hotmail.com.br}
+
+
+\selectlanguage{english}
+\renewcommand{\abstractname}{{\bf Abstract:~}}
+\begin{abstract}                % Abstract of not more than 250 words.
+\textit{This work presents the design and implementation of a digital anti-windup PI temperature controller for a thermal process, in which a resistive load, heated by PWM through an ESP32 and measured by an LM35 sensor, is disturbed by a cooling fan. A two-pole, one-zero model with transport delay was identified from an open-loop PRBS test, and the controller was designed by the root-locus method, in continuous and discrete time, to meet overshoot and peak-time specifications. Simulations with actuator saturation show the windup effect and its mitigation by the anti-windup logic; experimentally, the controller tracks the reference and rejects constant disturbances, but not the triangular one.}
+
+\vskip 1mm% não altere esse espaçamento
+\selectlanguage{brazil}
+{\noindent \bf Resumo}: Este trabalho apresenta o projeto e a implementação de um controlador PI \textit{Anti-Windup} digital de temperatura para um processo térmico, no qual uma carga resistiva, aquecida por PWM através de uma ESP32 e medida por um sensor LM35, é perturbada por um \textit{cooler}. Com base em um ensaio em malha aberta com sinal PRBS, identificou-se um modelo de dois polos, um zero e atraso de transporte, a partir do qual o controlador foi projetado via Lugar Geométrico das Raízes, nos domínios contínuo e discreto, a fim de atender às especificações de sobrepasso e de instante de pico. As simulações com saturação do atuador evidenciam o efeito \textit{windup} e a sua mitigação pela lógica \textit{Anti-Windup}; experimentalmente, o controlador segue a referência e rejeita perturbações constantes, mas não a perturbação triangular do \textit{cooler}.
+\end{abstract}
+
+\selectlanguage{english}
+
+\begin{keyword}
+Digital control; Thermal process; System identification; Root locus; PI Anti-Windup.
+
+\vskip 1mm% não altere esse espaçamento
+\selectlanguage{brazil}
+{\noindent\it Palavras-chave:} Controle digital; Processo térmico; Identificação de sistemas; Lugar geométrico das raízes; PI Anti-Windup.
+\end{keyword}
+
+\selectlanguage{brazil}
+
+
+\end{frontmatter}
+\else
+% ===============================================================
+% USE THIS PART IF THE TEXT IS IN ENGLISH (não utilizado)
+% ===============================================================
+\begin{frontmatter}
+\title{Digital PI Anti-Windup Control of a Thermal Process}
+\author[First]{First A. Author}
+\address[First]{Universidade de Brasília}
+\begin{abstract}
+English version not used.
+\end{abstract}
+\begin{keyword}
+Digital control; Thermal process.
+\end{keyword}
+\end{frontmatter}
+\fi
+
+%===============================================================================
+%===============================================================================
+
+%\include{sections/symbols_and_abbrev}
+
+\section{Introdução}
+
+%\cite{Bauchspiess:2006}.
+%\citep{Bauchspiess:CDig}
+
+\subsection{Objetivos}
+
+\noindent \textbf{Geral:}
+o presente trabalho tem por objetivo projetar e implementar, para um processo térmico, um controlador PI \textit{Anti-Windup} discreto que atenda às especificações estabelecidas no roteiro de \cite{Bauchspiess:Prj1CDig}.
+
+A fim de atingi-lo, visa-se cumprir os seguintes objetivos \textbf{específicos:}
+\begin{itemize}
+    \item montar o circuito de acionamento e de medição;
+    \item identificar, em malha aberta, um modelo \texttt{P2DZ} do processo;
+    \item projetar, via LGR, um PI contínuo e um discreto que atendam às especificações;
+    \item simular os controladores com saturação do atuador, para avaliar o efeito \textit{windup} e a ação \textit{Anti-Windup};
+    \item implementar o PI \textit{Anti-Windup} discreto na ESP32 e comparar os resultados experimentais com as simulações.
+\end{itemize}% FIXME(Prj2): o observador de perturbações senoidais (Prj2);
+
+
+\subsection{Especificações de Projeto}
+
+As especificações impostas ao grupo 8 do roteiro \citep{Bauchspiess:Prj1CDig} são as que se seguem:%são exibidas na tabela~\ref{tb:especificacoes}.
+%
+\begin{itemize}
+    \item $PO$ (ponto de operação) $= 60\,^{\circ}$C, com excursão de $\pm 5\,^{\circ}$C;
+    \item $M_p$ (sobrepasso) $\le 30\,\%$ e $T_p$ (instante de pico) $\le 30$~s;
+    \item $T_s$ (período de amostragem) $= 1$~s na identificação e $T_d/2$ em malha fechada, onde $T_d$ é o atraso de transporte do processo;
+    \item $\omega_0$ (frequência da perturbação periódica do \textit{cooler}) $= 0{,}098$~rad/s, i.e. período de $\approx 64$~s;
+    \item resolução da escala de temperatura $\le 0{,}1\,^{\circ}$C;
+    \item rejeição de perturbações constantes por partes.
+\end{itemize}
+
+%\begin{table}
+%\begin{center}
+%        \caption{Especificações de projeto.\textcolor{red}{<< conferir infos e notação} Fonte: Adaptado de %\citet{Bauchspiess:CDig}.}
+%    \label{tb:especificacoes}
+%\setlength{\tabcolsep}{4pt}
+%\renewcommand{\arraystretch}{1.3}
+%    \begin{tabular}{|c|p{2.45cm}|p{2.85cm}|}
+%        \hline
+%        \multirow{2}{*}{\textbf{Parâmetro}} & \multicolumn{2}{c|}{\textbf{Especificação}} \\
+%        \cline{2-3}
+%         & \multicolumn{1}{c|}{\textbf{Prj 1}} & \multicolumn{1}{c|}{\textbf{Prj 2}} \\
+%        \hline
+%        P.O. [$^{\circ}$C] & \multicolumn{2}{c|}{60} \\
+%        \hline
+%        $\omega_0$ [rad/s] & \multicolumn{2}{c|}{0,098} \\
+%        \hline
+%        $M_{p}$ [\%] & $\le 30$ & $= 0$ (1\textsuperscript{a} ordem) \\
+%        \hline
+%        $T_{p}$ [s] & $\le 30$ & --- \\
+%        \hline
+%        $T_{r}$ [s] & --- & $30$ (10\%--90\%) \\
+%        \hline
+%        $T_{s}$ [s] & $1$ \textcolor{red}{!?} & $T_d$ (atraso medido no Prj1) \\
+%        \hline
+%        resol. da temp. [$^{\circ}$C] & $\le 0{,}1$ & $\le 0{,}1$ \\% $\Delta T$
+%        \hline
+%        $\text{w}(t)$ & cte por partes & cte e triangular ($\omega_0$) \\
+%        \hline
+%    \end{tabular}
+%\end{center}
+%\end{table}
+%
+% TODO: \textcolor{red}{[pq na tabela de spec acima eu (ou talvez o Claude) associei o valor de w0 ao valor de T (i.e. $0,098 (T \approx 64~s)$ ?] e ainda: [verificar se w0 representa a frequência da perturbação senoidal]}% frequência da perturbação senoidal $\omega_0 = 0{,}098$~rad/s (período $\approx 64$~s):
+
+%-------------------------------------------------------------------------
+%\section{Processo Térmico}
+
+%-------------------------------------------------------------------------
+\section{Instrumentação}
+
+\subsection{Materiais}
+
+Foram utilizados os seguintes materiais:
+%
+\begin{itemize}
+    \item ESP32 DevKit~V1 (DOIT) de 30 pinos, com módulo ESP32-WROOM-32 e conversor USB-serial CP2102;
+    \item 2 sensores LM35DZ \citep{TI:LM35DZ} e 2 transistores NPN TIP31C \citep{onsemi:TIP31C};
+    \item \textit{cooler} de 12~V (40$\times$40$\times$10~mm) e diodo 1N4007 (1~A, 1000~V);
+    \item resistores de 150~$\Omega$ (3) e de 75~$\Omega$ (2), de 1/4~W, e 2 capacitores de poliéster de 1~$\mu$F;
+    \item fonte DC de 12~V, \textit{protoboards} de 830 e de 170 furos e \textit{jumpers}.
+\end{itemize}
+
+Com os materiais listados em mãos, o circuito (visto na figura~\ref{fig:circuito}) foi montado: os filtros passa-baixas que foram inseridos nas saídas dos sensores de temperatura usam um resistor de 75~$\Omega$ em série com um capacitor de 1~$\mu$F (conectado ao \textit{ground}), enquanto os três resistores de 150~$\Omega$ foram conectados em paralelo para compor a carga resistiva que deve ser aquecida durante este experimento e que, por isso, foram inseridos no circuito de tal maneira que se encontram sempre encostados em uma das faces de um dos sensores de temperatura.
+
+\begin{figure}[h]
+\begin{center}
+    %\fbox{\rule{0pt}{2in} \rule{0.9\linewidth}{0pt}}
+    \includegraphics[width=\linewidth]{figures/circuito.jpeg}
+        \caption{Montagem do circuito em \emph{protoboard}.}
+    \label{fig:circuito}
+\end{center}
+\end{figure}
+
+Os sensores de temperatura responsáveis por medir a temperatura ambiente ($T_a$) e a temperatura na carga resistiva ($T_c$) foram conectados, respectivamente, ao GPIO34 (``D34'') e ao GPIO35 (``D35'') da ESP32; a base do transistor que chaveia a corrente que passa pela carga foi conectada ao GPIO32 (``D32''); e, por fim, o transistor que chaveia a corrente para o \textit{cooler} de 12~V teve sua base conectada ao GPIO33 (``D33''). Como o motor do \textit{cooler} representa uma carga indutiva, o diodo foi inserido em antiparalelo em relação a ele como medida de precaução em caso de sobretensão.
+
+A comunicação do sistema com o notebook foi feita através de um cabo USB e, para que o Windows~11 reconhecesse o microcontrolador, foi instalado o \textit{driver} oficial da Silicon Labs: CP210x q .
+%
+%\begin{figure}[h]
+%\begin{center}
+    %\fbox{\rule{0pt}{2in} \rule{0.9\linewidth}{0pt}}
+%    \includegraphics[width=8.0cm]{figures/config/driver-win11-esp32.png}
+%        \caption{\textit{Driver} para que o Windows~11 reconheça a ESP32.}
+%    \label{fig:driver-win11}
+%\end{center}
+%\end{figure}
+
+
+\subsection{Configuração}
+
+O desenvolvimento dos \textit{firmwares} que foram instalados no microcontrolador ao longo do presente projeto foi realizado através da IDE VS Code, usando o ecossistema disponibilizado pela extensão PlatformIO. Através desta, foi criado um projeto configurado para utilizar a \verb|Board| \verb|DOIT ESP32 DEVKIT V1| e o \verb|Framework| \verb|arduino|. Todos os códigos usados para o desenvolvimento do presente trabalho estão disponíveis no repositório: \url{https://github.com/Joseph-deLZ/Digital_Control_Prj}.
+
+
+%-------------------------------------------------------------------------
+\section{Identificação do Modelo}
+
+
+A obtenção dos parâmetros da função de transferência do processo térmico foi feita em malha aberta, em torno do ponto de operação, aplicando-se um sinal binário pseudoaleatório (PRBS) ao aquecedor, usando o \textit{firmware} \verb|src\main_prbs.cpp|, com $T_s = 1$~s e configurando-se uma atenuação de \verb|ADC_2_5db| nos canais de leitura da ESP32. Com essa atenuação, a faixa de leitura do ADC vai de 100 a 1250~mV, i.e. de 10 a 125~$^{\circ}$C no LM35 (10~mV/$^{\circ}$C). O sinal de PRBS foi gerado através do comando \texttt{u = idinput(31500, 'PRBS', [0 1/100], [11580 16300])}, no MATLAB \citep{MathWorks:idinput}, onde:
+%
+\begin{description}
+    \item[\texttt{31500}:] número de amostras (\texttt{N}), i.e. 8,75~h de ensaio com $T_s = 1$~s;
+    \item[\texttt{'PRBS'}:] tipo de sinal (\texttt{Type});
+    \item[{\texttt{[0 1/100]}:}] banda do sinal (\texttt{Band}), cujo limite superior é o inverso do período de \textit{clock}, i.e. o sinal permanece constante por, no mínimo, 100 amostras;
+    \item[{\texttt{[11580 16300]}:}] valores mínimo e máximo que o sinal pode assumir (\texttt{Range}).
+\end{description}
+
+Os valores de \verb|[11580 16300]|, passados em \verb|Range|, foram determinados empiricamente, usando o \textit{firmware} em \verb|src\main_pwm.cpp|, e correspondem aos valores de \textit{duty cycle} que o PWM responsável pelo ajuste de temperatura na carga precisa apresentar para que esta chegue às temperaturas de $55\,^{\circ}$C ($D_-$) e $65\,^{\circ}$C ($D_+$), respectivamente; estes valores, porém, devem ser redescobertos a depender da $T_a$, como pode ser visto na figura~\ref{fig:D-16b_to_Tc}. Como a resolução do PWM é de 16 bits, i.e. o seu \textit{duty cycle} vai de 0 a 65535 contagens, estes valores equivalem a aproximadamente 17,7\,\% e 24,9\,\% de \textit{duty cycle}, respectivamente.
+%O PRBS descorrelaciona a entrada dos parâmetros estimados. Foram coletadas cerca de 6~horas de dados a $T_s = 1$~s (Figura~\ref{fig:prbs}), registrando a temperatura diferencial $\Delta T = T_p - T_a$ e o \emph{duty-cycle}.
+
+
+\begin{figure*}[t]
+\begin{center}
+    %\fbox{\rule{0pt}{2in} \rule{0.9\linewidth}{0pt}}
+    \includegraphics[width=\linewidth]{figures/prbs_response-cropped_2026-10-12T17-52-33_cropped.pdf}
+        \caption{Resposta do sistema ao PRBS no ensaio de identificação em malha aberta (dados disponíveis no arquivo \texttt{prbs\_response\_2026-10-12T17-52-33.csv}, no repositório do projeto).}
+    \label{fig:prbs_response}
+\end{center}
+\end{figure*}
+
+
+\begin{figure}[!htb]
+\begin{center}
+    %\fbox{\rule{0pt}{2in} \rule{0.9\linewidth}{0pt}}
+    \includegraphics[width=\linewidth]{figures/identification/D-16b_to_Tc.pdf}
+        \caption{Resultado do teste para determinação de $D_-$ e $D_+$.}
+    \label{fig:D-16b_to_Tc}
+\end{center}
+\end{figure}
+
+
+O resultado do ensaio da coleta da resposta do sistema ao sinal de PRBS é visto na figura~\ref{fig:prbs_response}. Os dados coletados nesse ensaio foram separados em conjuntos de treinamento e de validação, e a média de cada um deles foi calculada, a fim de deixar os dados com média zero.% FIXME(PRJ2): (vide \ref{fig:prbs_response-train_and_val__mean0})
+
+
+%\begin{figure}[h]
+%\begin{center}
+    %\fbox{\rule{0pt}{2in} \rule{0.9\linewidth}{0pt}}
+%    \includegraphics[width=\linewidth]{figures/identification/prbs_response-without_transient_2026-10-12T17-52-33.pdf}
+%        \caption{Amostras do ensaio de coleta da resposta ao PRBS que foram usadas para a identificação do sistema.}
+%    \label{fig:prbs_response-without_transient}
+%\end{center}
+%\end{figure}
+
+
+%\begin{figure}[h]
+%\begin{center}
+    %\fbox{\rule{0pt}{2in} \rule{0.9\linewidth}{0pt}}
+%    \includegraphics[width=\linewidth]{figures/identification/prbs_response-train_and_val__mean0_2026-10-12T17-52-33.pdf}
+%        \caption{Conjuntos de treinamento e validação passados ao comando \texttt{iddata} do MATLAB, todos com média igual à zero.}
+%    \label{fig:prbs_response-train_and_val__mean0}
+%\end{center}
+%\end{figure}
+
+
+Após subtrair de cada amostra a média do respectivo conjunto, foi utilizada a função \texttt{procest}, do MATLAB \citep{MathWorks:procest}, a fim de estimar uma estrutura \texttt{P2DZ}, i.e. uma função de transferência na forma:
+%
+\begin{equation}
+\label{eq:P2DZ}
+    \frac{Y(s)}{U(s)} = \frac{K_p\,(T_z s + 1)}{(T_{p1} s + 1)(T_{p2} s + 1)}\, e^{-T_d s},
+\end{equation}
+%
+onde $Y(s)$ é a saída do processo, $U(s)$ é a variável manipulada pelo controlador, $K_p$ é o ganho estático do processo (em $^{\circ}$C por contagem do PWM), $T_z$ é a constante de tempo do zero, $T_d$ é o atraso de transporte, o polo rápido
+($-1/T_{p2}$) está associado ao aquecimento gerado pelo PWM e o polo lento ($-1/T_{p1}$) ao efeito da temperatura ambiente $T_a$ no sistema. Os parâmetros identificados foram $K_p = 0{,}0017888$, $T_{p1} = 41{,}65$~s, $T_{p2} = 10{,}55$~s, $T_z = 13{,}008$~s e $T_d = 4{,}865$~s, e é possível verificar, na figura~\ref{fig:compare}, o resultado do ajuste (de $83{,}8\,\%$) da função de transferência encontrada para os dados medidos e separados no conjunto de validação. Este ajuste é calculado pelo comando \texttt{compare}, do MATLAB \citep{MathWorks:compare}, a partir da raiz do erro quadrático médio normalizada (NRMSE), i.e. $\text{ajuste} = 100\,(1 - \|y - \hat{y}\| / \|y - \bar{y}\|)\,\%$, onde $y$ é a saída medida, $\hat{y}$ é a saída simulada pelo modelo e $\bar{y}$ é a média de $y$.
+
+
+\begin{figure}[!htb]
+\begin{center}
+    %\fbox{\rule{0pt}{2in} \rule{0.9\linewidth}{0pt}}
+    \includegraphics[width=\linewidth]{figures/identification/compare.pdf}
+        \caption{Ajuste de $83{,}8\,\%$ da saída do modelo \texttt{P2DZ} (em azul) no conjunto de validação (em cinza).}
+    \label{fig:compare}
+\end{center}
+\end{figure}
+
+
+Os dados coletados durante este procedimento estão disponíveis no arquivo \verb|prbs_response_2026-10-12T17-52-33.csv|, no diretório \verb|src/open_loop_test-prbs/| do repositório do projeto.
+
+%-------------------------------------------------------------------------
+\section{Projeto CACSD e Simulação do Controlador PI Anti-Windup}
+
+O PI foi projetado pelo Lugar Geométrico das Raízes (LGR) no \textit{Control System Designer} do MATLAB (\texttt{sisotool}), em tempo contínuo e discreto, e cada projeto foi verificado no Simulink com saturação do atuador. As especificações ($M_p \le 30\,\%$, $T_p \le 30$~s) fornecem, pelas relações de um sistema de 2\textsuperscript{a} ordem,
+\begin{equation} \label{eq:zeta_wn}
+\begin{aligned}
+\zeta &= \frac{-\ln M_p}{\sqrt{\pi^2 + \ln^2 M_p}} = 0{,}358, \\
+\omega_n &= \frac{\pi}{T_p\sqrt{1-\zeta^2}} = 0{,}112~\text{rad/s},
+\end{aligned}
+\end{equation}
+isto é, o polo dominante $s_d = -0{,}040 \pm j\,0{,}105$, para a planta
+\begin{equation} \label{eq:planta_prj1}
+G(s) = \frac{0{,}0017888\,(13{,}008\,s + 1)}{(41{,}65\,s + 1)(10{,}55\,s + 1)}\,e^{-4{,}865\,s},
+\end{equation}
+com ganho em $^{\circ}$C por contagem do PWM de 16~bits.
+
+%-------------------------------------------------------------------------
+\subsection{Projeto CACSD via LGR contínuo}
+
+No \textit{sisotool}, com $C(s) = K\,(s+z)/s$ e o atraso aproximado por Padé de 3\textsuperscript{a} ordem no LGR, foram acompanhadas as respostas ao degrau $r \rightarrow y$, $d_u \rightarrow y$ (perturbação na entrada da planta) e $r \rightarrow u$ (esforço do atuador).
+
+\noindent\textbf{Projeto analítico.} A condição de ângulo, $\angle C(s_d)G(s_d) = -180^{\circ}$, calculada com o atraso exato, posiciona o zero em $s = -0{,}126$, e a de módulo, $|C(s_d)G(s_d)| = 1$, fornece $K = 1452$. Os polos de malha fechada ficam em $s_d$ (figura~\ref{fig:lgr-continuo}a) e $T_p = 26{,}9$~s, mas $M_p = 50{,}2\,\%$: as relações~(\ref{eq:zeta_wn}) valem para um sistema de 2\textsuperscript{a} ordem sem zeros, e os zeros do PI ($-0{,}126$) e da planta ($-1/T_z = -0{,}077$), próximos dos polos dominantes, acrescentam à resposta uma componente proporcional à sua derivada.
+
+\noindent\textbf{Ajuste no \textit{sisotool}.} O zero foi aproximado da origem, com o ganho reajustado para manter $T_p \approx 30$~s (tabela~\ref{tab:designs-continuo}). Assim, o zero compensa o atraso de fase do integrador e os polos dominantes se aproximam do eixo real ($\zeta$ de 0,36 para 0,81), compensando o efeito dos zeros. O projeto final, com zero em $-0{,}07$ e $K = 1750$ ($K_P = 1750$, $K_I = 122{,}5$), atende às especificações com folga; mais perto da origem, o canal integral ficaria lento para rejeitar perturbações.
+
+\begin{table}[hb]
+\begin{center}
+\caption{Projetos do PI contínuo ($T_p$ mantido próximo de 30~s).}\label{tab:designs-continuo}
+\begin{tabular}{lccccc}
+\hline
+Projeto & $z$ & $K$ & $M_p$ [\%] & $T_p$ [s] & $t_s$ [s] \\ \hline
+Analítico & 0,126 & 1452 & 50,2 & 26,9 & 98,4 \\
+2 & 0,100 & 1400 & 36,7 & 29,5 & 82,9 \\
+3 & 0,085 & 1480 & 30,2 & 29,5 & 81,9 \\
+Final & 0,070 & 1750 & 24,8 & 26,4 & 56,3 \\ \hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\begin{figure}[t]
+\begin{center}
+    \includegraphics[width=\columnwidth, trim={0 3.8cm 0 0}, clip]{figures/Project/fig_lgr_continuo.png}
+\end{center}
+    \caption{LGR do PI contínuo: (a) projeto analítico e (b) final. Estrela: polo desejado; quadrados: polos de malha fechada.}
+    \label{fig:lgr-continuo}
+\end{figure}
+
+%-------------------------------------------------------------------------
+\subsection{Simulação do controlador contínuo}
+
+O PI foi simulado no modelo do roteiro \citep{Bauchspiess:Prj1CDig} (\textit{solver} \texttt{ode23s}, atraso exato), com o atuador saturando entre 0 e 65535 contagens, $T_a = 28\,^{\circ}$C, referência em onda quadrada de $55 \leftrightarrow 65\,^{\circ}$C e perturbação do ventilador em degrau ($t = 1000$~s) e triangular (1800 a 3000~s), figura~\ref{fig:p5}.
+
+\noindent\textbf{\textit{Windup} e \textit{Anti-Windup}.} Na partida, o PWM satura em 100\,\% e o integrador continua acumulando o erro, como se a planta recebesse o sinal solicitado $U$ e não o entregue $U_s$; o excesso só é descontado com a temperatura acima da referência, que chega a $79{,}4\,^{\circ}$C. O \textit{Anti-Windup} zera a entrada do integrador enquanto $U \neq U_s$, e o pico cai para $59{,}5\,^{\circ}$C (tabela~\ref{tab:simulacao}). No degrau de $t = 400$~s, sem saturação, os dois casos são idênticos ($M_p = 24{,}4\,\%$): o \textit{Anti-Windup} só atua com o atuador saturado. A perturbação constante é rejeitada pelo canal integral; a triangular não, o que é objeto do Prj2.
+
+\begin{figure}[H]
+\begin{center}
+    \includegraphics[width=\columnwidth]{figures/Project/p5_antiwindup_coluna.png}
+\end{center}
+    \caption{PI contínuo com saturação, sem e com \textit{Anti-Windup} (AW): referência $R$ e temperatura $Y$ (acima) e PWM aplicado (abaixo). As curvas coincidem fora da partida.}
+    \label{fig:p5}
+\end{figure}
+
+%-------------------------------------------------------------------------
+\subsection{Projeto CACSD via LGR discreto}
+
+Como o PWM é mantido constante entre amostras (ZOH), a planta foi discretizada por ZOH com $T_s = T_d/2 = 2{,}43$~s \citep{Bauchspiess:Prj1CDig}, o que torna o atraso exatamente duas amostras:
+\begin{equation} \label{eq:planta_z}
+G(z) = z^{-2}\,\frac{1{,}2257\times10^{-4}\,(z - 0{,}8295)}{(z - 0{,}9433)(z - 0{,}7941)}.
+\end{equation}
+O PI $C(z) = K_d\,(z - c)/(z - 1)$ foi projetado sobre $G(z)$, com o polo desejado mapeado por $z = e^{s T_s}$. O projeto analítico ($c = 0{,}772$, $K_d = 1711$) resulta em $M_p = 54{,}7\,\%$, pelo mesmo motivo do contínuo, e a correção é a mesma: o zero foi aproximado de $z = 1$, e $\zeta$ passou de 0,36 para 0,85 (figura~\ref{fig:lgr-discreto} e tabela~\ref{tab:designs-discreto}). O projeto direto em $z$ é necessário porque o ZOH equivale a um atraso de $T_s/2 \approx 1{,}2$~s, relevante diante dos 4,9~s do processo: apenas discretizar o PI contínuo (Tustin) levaria a $M_p = 35{,}6\,\%$.
+
+\begin{table}[hb]
+\begin{center}
+\caption{Projetos do PI discreto ($T_s = 2{,}43$~s).}\label{tab:designs-discreto}
+\begin{tabular}{lccccc}
+\hline
+Projeto & $c$ & $K_d$ & $M_p$ [\%] & $T_p$ [s] & $t_s$ [s] \\ \hline
+Analítico & 0,772 & 1711 & 54,7 & 26,8 & 99,7 \\
+2 & 0,820 & 1550 & 36,1 & 29,2 & 85,1 \\
+3 & 0,850 & 1650 & 28,2 & 29,2 & 60,8 \\
+Final & 0,870 & 1750 & 23,3 & 26,8 & 65,7 \\ \hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\begin{figure}[H]
+\begin{center}
+    \includegraphics[width=0.85\columnwidth, trim={0 3.8cm 0 0}, clip]{figures/Project/fig_lgr_discreto.png}
+\end{center}
+    \caption{LGR do PI discreto: (a) projeto analítico e (b) final, com as mesmas convenções da figura~\ref{fig:lgr-continuo}.}
+    \label{fig:lgr-discreto}
+\end{figure}
+
+O controlador final ($c = 0{,}87$, $K_d = 1750$) foi escrito na forma paralela com integrador \textit{Forward Euler},
+\begin{equation} \label{eq:pi_paralelo}
+u[k] = K_P\,e[k] + I[k], \qquad I[k+1] = I[k] + K_I T_s\,e[k],
+\end{equation}
+com $K_P = 1750$ e $K_I T_s = 227{,}5$. Como $I[k]$ não depende de $e[k]$, a decisão de integrar (\textit{Anti-Windup}) é tomada após o cálculo de $u[k]$.
+
+%-------------------------------------------------------------------------
+\subsection{Simulação do controlador discreto}
+
+No modelo discreto, um ZOH amostra o erro a cada $T_s$ e o integrador passa a ser \textit{Forward Euler}, com a planta contínua. O $M_p$ de $23{,}3\,\%$ se confirma mesmo entre amostras (figura~\ref{fig:p7-cxd}); em relação ao contínuo, $T_p$ passou de 26,4 para 28,1~s e o ISE aumenta cerca de 17\,\%, custo de reagir apenas a cada 2,43~s. O \textit{Anti-Windup} mantém o mesmo efeito (tabela~\ref{tab:simulacao}).
+
+\begin{table}[hb]
+\begin{center}
+\caption{Simulações com saturação. Pico de $y$ na partida; $M_p$ e $T_p$ no degrau de $55 \rightarrow 65\,^{\circ}$C; ISE entre 2100 e 3000~s.}\label{tab:simulacao}
+\begin{tabular}{lcccc}
+\hline
+Caso & Pico [$^{\circ}$C] & $M_p$ [\%] & $T_p$ [s] & ISE \\ \hline
+Contínuo, sem AW & 79,4 & 24,4 & 26,4 & 5446 \\
+Contínuo, com AW & 59,5 & 24,4 & 26,4 & 5374 \\
+Discreto, sem AW & 77,8 & 23,3 & 28,1 & 6441 \\
+Discreto, com AW & 58,6 & 23,3 & 28,1 & 6295 \\ \hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\begin{figure}[H]
+\begin{center}
+    \includegraphics[width=0.85\columnwidth]{figures/Project/p7_continuo_x_discreto.png}
+\end{center}
+    \caption{Degrau de $55 \rightarrow 65\,^{\circ}$C com PI contínuo (azul) e discreto (vermelho), ambos com \textit{Anti-Windup}: temperatura (acima) e PWM (abaixo).}
+    \label{fig:p7-cxd}
+\end{figure}
+
+%-------------------------------------------------------------------------
+\subsection{Análise de estabilidade}
+
+Os projetos finais são estáveis (polo mais lento em $-0{,}073$ no contínuo; módulo máximo 0,86 no discreto). O ajuste elevou a margem de fase de cerca de $28^{\circ}$ para $47^{\circ}$ nos dois domínios, e as margens de atraso de 8,1~s (contínuo) e 9,2~s (discreto) dão robustez a erros de modelagem.
+
+
+
+%-------------------------------------------------------------------------
+\section{Implementação da lógica de controle na ESP32}
+
+
+\begin{figure*}[t]
+\begin{center}
+    %\fbox{\rule{0pt}{2in} \rule{0.9\linewidth}{0pt}}
+    \includegraphics[width=\linewidth]{figures/cl_response_2026-10-23T17-40-53.pdf}\\[1mm]
+    %\includegraphics[width=0.80\linewidth]{figuras-semest-pass/resultados/estado_cooler-ZOH.png}
+\end{center}
+    \caption{Resultado experimental do PI \textit{Anti-Windup} discreto implementado na ESP32. Acima: referência ($R$), temperatura da carga ($T$) e temperatura ambiente ($T_a$); abaixo: sinal de controle antes da saturação ($u$), \textit{duty cycle} aplicado ao aquecedor e \textit{duty cycle} do \textit{cooler} ($W$).}
+\label{fig:cl_response}
+\end{figure*}
+
+O controlador PI \textit{Anti-Windup} discreto projetado foi implementado no \textit{firmware} \verb|src\main.cpp|, cujo laço principal é executado uma vez a cada período de amostragem. Este período é temporizado através da função \verb|xTaskDelayUntil()|, do FreeRTOS, que acorda a tarefa em instantes fixos e evita, assim, que atrasos se acumulem ao longo do ensaio; adotou-se, para isso, $T_s = 2{,}43$~s, valor que mantém as leituras alinhadas aos \textit{ticks} do FreeRTOS e que difere em apenas 0,1\,\% do $T_s = T_d/2 = 2{,}4325$~s de projeto.
+
+Em cada período de amostragem, ambos os LM35 são lidos 50 vezes, em intervalos de 20~ms, através da função \verb|analogReadMilliVolts()|, que retorna a tensão já calibrada em mV, e a temperatura de cada sensor é obtida a partir da média dessas leituras. Estas leituras são feitas apenas em uma janela de 1~s no fim de cada período, e não ao longo de todo ele, uma vez que a média sobre todo o $T_s$ atrasaria a medição em cerca de $T_s/2$, atraso este que não foi considerado no projeto; com a janela de 1~s, este atraso cai para cerca de 0,5~s, pequeno diante de $T_d$. Além disso, como a janela contém um número inteiro de períodos do PWM do \textit{cooler} (33~Hz) e a taxa de leitura (50~Hz) não faz com que essa frequência apareça, por \textit{aliasing}, como uma componente contínua, a média também cancela uma eventual ondulação, nessa frequência, induzida pela corrente do \textit{cooler} nas leituras. Neste \textit{firmware}, os canais do ADC foram configurados com atenuação \verb|ADC_0db|, cuja faixa de leitura vai de 100 a 950~mV (i.e. de 10 a 95~$^{\circ}$C no LM35) e, como cada leitura tem resolução de 1~mV, i.e. de 0,1~$^{\circ}$C, a especificação de resolução da escala de temperatura é atendida, sendo esta resolução refinada, ainda, pela média das 50 leituras.
+
+Logo após a última leitura de cada período, o erro $e[k] = r[k] - y[k]$, em $^{\circ}$C, é calculado e o sinal de controle, em contagens do PWM, é obtido através de~(\ref{eq:pi_paralelo}), com $K_P = 1750$ e $K_I T_s = 227{,}5$; este sinal é, então, saturado entre 0 e 65535 contagens, arredondado para a contagem mais próxima e aplicado imediatamente ao PWM do aquecedor (GPIO32, 1~kHz e 16 bits), de modo que o atraso de cálculo é desprezível diante de $T_s$. Assim como na simulação, o integrador parte de zero e, devido à lógica \textit{Anti-Windup}, só acumula o erro enquanto o sinal de controle não está saturado (esta lógica pode ser desativada através da constante \verb|CTRL_ANTIWINDUP|, a fim de observar o efeito \textit{windup}).
+
+A referência é a mesma onda quadrada usada na simulação, i.e. de $55 \leftrightarrow 65\,^{\circ}$C, com período de 800~s e começando no nível baixo, e, a cada período da referência, o \textit{cooler} executa um dos seguintes ensaios, nesta ordem: sem perturbação (\textit{cooler} desligado); perturbação constante, com \textit{duty cycle} $W_0 = 50\,\%$; e perturbação triangular, com \textit{duty cycle} $W(t)$ variando entre 25 e 75\,\% com período de 64~s, i.e. com frequência $\omega_0$. O \textit{cooler} é acionado pelo GPIO33 através de um PWM de baixa frequência (33~Hz), típico de ventiladores sem entrada de controle de velocidade, gerado em um canal do periférico LEDC que não compartilha o \textit{timer} com o canal do aquecedor (o que, caso contrário, alteraria a frequência e a resolução deste último), e o seu \textit{duty cycle} também é atualizado uma vez por período de amostragem. Por fim, a cada amostra, o \textit{firmware} envia pela serial uma linha, em formato CSV, com o tempo, a referência, as temperaturas, o erro, o sinal de controle antes e depois da saturação, o valor do integrador, o \textit{duty cycle} e o ensaio do \textit{cooler}.
+
+O resultado do ensaio em malha fechada é visto na figura~\ref{fig:cl_response}. Nos períodos sem perturbação, a temperatura segue os degraus de referência; sob perturbação constante, o \textit{duty cycle} aplicado ao aquecedor aumenta até compensar o calor retirado pelo \textit{cooler} e, graças à ação integral, o erro em regime volta a zero; já a perturbação triangular não é rejeitada pelo PI, de modo que a temperatura oscila em torno da referência com o mesmo período da perturbação (64~s), como previsto em simulação. A tabela~\ref{tab:comp} compara os resultados experimentais com as especificações e com a simulação: nos degraus de $55 \rightarrow 65\,^{\circ}$C sem perturbação, o sobrepasso e o instante de pico medidos ficaram ligeiramente acima dos limites especificados e, sob perturbação triangular, a temperatura oscilou com amplitude de até cerca de 5~$^{\circ}$C em torno da referência.
+
+
+\begin{table}[hb]
+\begin{center}
+    \caption{Comparação entre especificações, simulação (PI discreto com \textit{Anti-Windup}) e experimento (sem perturbação).}
+    \label{tab:comp}
+\begin{tabular}{lccc}
+    \hline
+     & Espec. & Simulação & Experim. \\ \hline
+    $M_p$ [\%] & $\le 30$ & 23,3 & 33,3--33,8 \\
+    $T_p$ [s] & $\le 30$ & 28,1 & 31,6 \\
+    Rej.\ constante & sim & sim & sim \\
+    Rej.\ triangular & -- & não & não \\ \hline
+\end{tabular}
+\end{center}
+\end{table}
+
+%-------------------------------------------------------------------------
+%\section{Prj2: Observador de Perturbações Senoidais}
+
+
+%\begin{figure*}[t]
+%\begin{center}
+%    \fbox{\rule{0pt}{2in} \rule{0.9\linewidth}{0pt}}
+    %\includegraphics[width=0.92\linewidth]{figuras-semest-pass/resultados/resposta_sist_discretizado.jpeg}
+%\end{center}
+%        \caption{Simulação do sistema discretizado (Prj2, $T_s=5$~s). A saída $Y$ (vermelho) segue a referência $R$ (preto), rejeita o degrau de perturbação $W$ ($t\approx1000$~s) e a perturbação senoidal ($t\approx1800$~s); medida $\Delta\text{secs}\approx30$~s confirma $T_r$.\textcolor{red}{(caption do semestre passado!)}}
+%    \label{fig:simdisc}
+%\end{figure*}
+
+
+%-------------------------------------------------------------------------
+%\section{Análise crítica dos resultados experimentais}
+
+
+%-------------------------------------------------------------------------
+\section{Conclusão}
+
+Todos os procedimentos do roteiro foram seguidos, e todos os objetivos específicos, alcançados. No entanto, no ensaio de identificação, a constante de tempo lenta ($T_{p1} = 41{,}65$~s) ficou muito abaixo da faixa típica de 200 a 400~s do roteiro \citep{Bauchspiess:Prj1CDig} e relativamente próxima da rápida ($T_{p2} = 10{,}55$~s), o que indica um erro metodológico, e o ADC foi configurado com a atenuação \verb|ADC_2_5db|, e não com a \verb|ADC_0db|, recomendada pelo roteiro e usada em malha fechada. Como ambos os erros só foram percebidos quando já não havia tempo hábil para repetir, antes desta entrega, a identificação e as etapas seguintes, estas serão refeitas, já com a \verb|ADC_0db|, antes da segunda etapa deste projeto.
+
+
+\bibliography{OverleafCDig}% bib file to produce the bibliography with bibtex
+
+%\appendix
+
+\end{document}

@@ -1,0 +1,48 @@
+This is BibTeX, Version 0.99e
+Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
+The top-level auxiliary file: OverleafCDig.aux
+Reallocating 'name_of_file' (item size: 1) to 9 items.
+The style file: ifacconf.bst
+Reallocating 'name_of_file' (item size: 1) to 13 items.
+Database file #1: OverleafCDig.bib
+You've used 7 entries,
+            2921 wiz_defined-function locations,
+            630 strings with 5948 characters,
+and the built_in function-call counts, 2885 in all, are:
+= -- 264
+> -- 70
+< -- 7
++ -- 31
+- -- 21
+* -- 150
+:= -- 497
+add.period$ -- 30
+call.type$ -- 7
+change.case$ -- 47
+chr.to.int$ -- 4
+cite$ -- 7
+duplicate$ -- 230
+empty$ -- 212
+format.name$ -- 28
+if$ -- 555
+int.to.chr$ -- 4
+int.to.str$ -- 1
+missing$ -- 44
+newline$ -- 53
+num.names$ -- 28
+pop$ -- 95
+preamble$ -- 1
+purify$ -- 35
+quote$ -- 0
+skip$ -- 87
+stack$ -- 0
+substring$ -- 91
+swap$ -- 91
+text.length$ -- 0
+text.prefix$ -- 0
+top$ -- 0
+type$ -- 63
+warning$ -- 0
+while$ -- 21
+width$ -- 0
+write$ -- 111
