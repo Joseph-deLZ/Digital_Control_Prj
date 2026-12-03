@@ -20,6 +20,7 @@ CSV_NAME = 'prj2_response_2026-11-29T10-21-07.csv';   % in csv/, next to this sc
 DUTY_FULL = 2^16;         % 16 bit PWM: U, duty_cycle, We and w_counts are in counts
 T_STEP    = 2800;         % s, the reference step the metrics are measured on
 T_ISE     = [2100 3000];  % s, the ISE window
+TS_BAND_C = 0.3;          % ºC: ts band, the attenuation the roteiro allows (as prj2_serial_logger.m)
 W0        = 2*pi/64;      % rad/s, the frequency of the cooler's triangular wave (T_W = 64 s in the firmware)
 N_PERIODS = 2;            % periods of it the amplitudes at w0 are fitted over
 TESTS     = {'cooler desligado', 'W constante', 'W triangular'};   % the tests of the cooler, by w_mode: 0, 1 and 2
@@ -64,9 +65,10 @@ if ~isempty(k_step) && t(end) >= T_ISE(2)
     xline(ax_t, T_STEP, '-.', 'degrau', 'HandleVisibility', 'off');
     xline(ax_t, T_ISE(1), ':', 'janela do ISE', 'HandleVisibility', 'off');
     xline(ax_t, T_ISE(2), ':', 'HandleVisibility', 'off');
-    m = step_metrics(t, r, tc, k_step, T_ISE);
-    title(ax_t, sprintf('Degrau de %.0f s: Mp = %.1f %%  |  Tp = %.1f s  |  Tr = %.1f s  |  ts = %.1f s  |  ISE (%g-%g s) = %.0f', ...
-                        t(k_step), m.Mp, m.Tp, m.Tr, m.ts, T_ISE, m.ISE))
+    m = step_metrics(t, r, tc, k_step, T_ISE, TS_BAND_C);
+    if isinf(m.ts), ts_txt = sprintf('> %.0f s (não acomodou na janela)', m.t_win); else, ts_txt = sprintf('%.1f s', m.ts); end
+    title(ax_t, sprintf('Degrau de %.0f s: Mp = %.1f %%  |  Tp = %.1f s  |  Tr = %.1f s  |  ts (±%.1f ºC) = %s  |  ISE (%g-%g s) = %.0f', ...
+                        t(k_step), m.Mp, m.Tp, m.Tr, TS_BAND_C, ts_txt, T_ISE, m.ISE))
 elseif any(data.w_mode == 2)
     % the last N_PERIODS periods of the triangular wave
     t_end = t(find(data.w_mode == 2, 1, 'last'));
@@ -84,9 +86,10 @@ for k = find([true; diff(data.w_mode) ~= 0])'
 end
 
 
-function m = step_metrics(t, r, tc, k0, t_ise)
-% Mp, Tp, Tr (10-90 %) and ts (2 %) of the reference step at sample k0, measured until the end of the ISE window,
-% and the ISE (trapezoidal) over the window, as prj2_serial_logger.m computes them
+function m = step_metrics(t, r, tc, k0, t_ise, ts_band)
+% Mp, Tp, Tr (10-90 %) and ts of the reference step at sample k0, measured until the end of the ISE window, and the
+% ISE (trapezoidal) over the window, as prj2_serial_logger.m computes them. ts: last entry of T into R +/- ts_band
+% (ºC); Inf if T is outside it at the window's end (ts longer than the window, m.t_win)
 y0 = r(k0 - 1);  y1 = r(k0);
 j  = t >= t(k0) & t < t_ise(2);
 tj = t(j) - t(k0);  s = (tc(j) - y0)/(y1 - y0);   % the response normalized by the step
@@ -96,7 +99,8 @@ m.Mp = (s_max - 1)*100;
 m.Tp = tj(k_max);
 m.Tr = tj(find(s >= 0.9, 1)) - tj(find(s >= 0.1, 1));
 if isempty(m.Tr), m.Tr = NaN; end
-outside = abs(s - 1) > 0.02;
+m.t_win = t_ise(2) - t(k0);
+outside = abs(tc(j) - y1) > ts_band;
 if outside(end), m.ts = Inf; elseif any(outside), m.ts = tj(find(outside, 1, 'last') + 1); else, m.ts = 0; end
 
 j = t >= t_ise(1) & t <= t_ise(2);

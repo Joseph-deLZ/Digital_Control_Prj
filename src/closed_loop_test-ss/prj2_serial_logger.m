@@ -34,10 +34,15 @@ DUTY_FULL  = 2^16;   % 16 bit PWM: U, duty_cycle, We and w_counts are in counts
 CSV_HEADER = 't_s,R_C,T_C,Ta_C,Taf_C,u,U,duty_cycle,We,yhat_C,xi,saturated,w_counts,w_mode';   % the firmware's columns
 T_STEP     = 2800;        % s, the reference step the metrics are measured on
 T_ISE      = [2100 3000]; % s, the ISE window
+% ts band: the roteiro asks ts < 100 s from the step at 2800 s (step 8), with the triangular disturbance on and
+% attenuated to < 0.3 ºC, but does not say which band. A band narrower than the residual it allows (2 % of the
+% 10 ºC step is 0.2 ºC) could never be met by a design that meets that spec, so the band is the 0.3 ºC itself
+TS_BAND_C  = 0.3;         % ºC
 
 replay = nargin > 0;
 
 plt = make_plot(replay, CSV_HEADER, T_STEP, T_ISE);
+plt.ts_band = TS_BAND_C;
 
 if replay
     rx_lines = readlines(replay_file);
@@ -202,12 +207,12 @@ end
 % the metrics, once the ISE window is over (only if the test has the reference step of main_prj2.cpp)
 if ~plt.done && t >= plt.t_ise(2)
     plt.done = true;
-    m = metricas(plt.data, plt.t_step, plt.t_ise);
+    m = metricas(plt.data, plt.t_step, plt.t_ise, plt.ts_band);
     if isnan(m.t0)
         return
     end
-    txt = sprintf('Degrau de %.0f s: Mp = %.1f %%  |  Tp = %.1f s  |  Tr = %.1f s  |  ts = %.1f s  |  ISE (%g-%g s) = %.0f', ...
-                  m.t0, m.Mp, m.Tp, m.Tr, m.ts, plt.t_ise, m.ISE);
+    txt = sprintf('Degrau de %.0f s: Mp = %.1f %%  |  Tp = %.1f s  |  Tr = %.1f s  |  ts (±%.1f ºC) = %s  |  ISE (%g-%g s) = %.0f', ...
+                  m.t0, m.Mp, m.Tp, m.Tr, plt.ts_band, fmt_ts(m), plt.t_ise, m.ISE);
     title(plt.ax_t, txt)
     fprintf('%s\n', txt);
 end
@@ -235,9 +240,11 @@ a_e  = hypot(c(2,2), c(3,2));
 end
 
 
-function m = metricas(data, t_step, t_ise)
-% Mp, Tp, Tr (10-90 %) and ts (2 %) of the reference step closest to t_step, measured until the end
-% of the ISE window, and the ISE (trapezoidal) over the window
+function m = metricas(data, t_step, t_ise, ts_band)
+% Mp, Tp, Tr (10-90 %) and ts of the reference step closest to t_step, measured until the end of the
+% ISE window, and the ISE (trapezoidal) over the window. ts: from the step to the last entry of T into
+% R +/- ts_band (ºC) inside the window; Inf if T is outside the band at the window's end, which only
+% says that ts is longer than the window (m.t_win, ~200 s)
 t = data(:,1);  r = data(:,2);  y = data(:,3);
 
 % the step is the first change of R from one sample before t_step on: the firmware samples at Ts,
@@ -248,6 +255,7 @@ if isempty(k0)
     return
 end
 m.t0 = t(k0);
+m.t_win = t_ise(2) - m.t0;
 y0 = r(k0 - 1);  y1 = r(k0);
 j  = t >= m.t0 & t < t_ise(2);
 tj = t(j) - m.t0;  s = (y(j) - y0)/(y1 - y0);
@@ -257,11 +265,17 @@ m.Mp = (smax - 1)*100;
 m.Tp = tj(kmax);
 m.Tr = tj(find(s >= 0.9, 1)) - tj(find(s >= 0.1, 1));
 if isempty(m.Tr), m.Tr = NaN; end
-fora = abs(s - 1) > 0.02;
+fora = abs(y(j) - y1) > ts_band;
 if fora(end), m.ts = Inf; elseif any(fora), m.ts = tj(find(fora, 1, 'last') + 1); else, m.ts = 0; end
 
 j = t >= t_ise(1) & t <= t_ise(2);
 m.ISE = trapz(t(j), (r(j) - y(j)).^2);
+end
+
+
+function s = fmt_ts(m)
+% ts as text: past the window it is only known to be longer than the window
+if isinf(m.ts), s = sprintf('> %.0f s (não acomodou na janela)', m.t_win); else, s = sprintf('%.1f s', m.ts); end
 end
 
 
