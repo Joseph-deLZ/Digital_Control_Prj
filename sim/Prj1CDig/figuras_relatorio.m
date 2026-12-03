@@ -3,7 +3,7 @@
 % Figuras compactas (uma coluna do template IFAC) para o relatório:
 %   fig_lgr_continuo  - partes 4a x 4b: LGR (acima) e degrau r->y (abaixo)
 %   fig_lgr_discreto  - partes 6b x 6c: idem, no plano z
-% Salvas em sim/Prj1CDig/resultados/ em PDF (vetorial, para o LaTeX) e PNG.
+% Salvas em sim/Prj1CDig/results/ em PDF (vetorial, para o LaTeX) e PNG.
 %
 % No LGR: estrela = polo desejado (calculado das especificações);
 % quadrados = polos de malha fechada; x = polos e o = zeros de malha aberta.
@@ -39,7 +39,7 @@ casos = { 'fig_lgr_continuo', G, [-0.45 0.05 -0.2 0.2], ...
           {'(a) Analítico',  'zero 0,799;  K_d = 1665', 1665*(z - 0.7986)/(z - 1)
            '(b) Final',      'zero 0,89;  K_d = 1550',  1550*(z - 0.89)/(z - 1)} };
 
-pasta = fullfile(fileparts(mfilename('fullpath')), 'resultados');
+pasta = fullfile(fileparts(mfilename('fullpath')), 'results');
 if ~exist(pasta, 'dir'), mkdir(pasta); end
 
 for k = 1:size(casos, 1)
