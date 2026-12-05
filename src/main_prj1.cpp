@@ -42,7 +42,7 @@
 // period: averaging over all of Ts delays the measurement by ~Ts/2, which the design does not account for
 // and which raises the overshoot. Over the window the delay is ~half of it, small next to Td
 #define READS_PER_SAMPLE     50
-#define READ_INTERVAL_MS     20   // janela de 1 s, igual à identificação
+#define READ_INTERVAL_MS     20   // window of 1 s, the same as in the identification
 #define AVG_WINDOW_MS        (READS_PER_SAMPLE * READ_INTERVAL_MS)
 
 // the reads can only be equally spaced if every interval is a whole number of RTOS ticks
