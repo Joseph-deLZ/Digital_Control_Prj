@@ -11,7 +11,7 @@
 % (ZOH do atuador).
 %
 % Simula o PI contínuo da parte 5 (referência) e o discreto sem / com
-% Anti-WindUp, e salva figuras + tabela em sim/Prj1CDig/resultados/.
+% Anti-WindUp, e salva figuras + tabela em sim/Prj1CDig/results/.
 %
 % Grupo 8: P.O. = 60 ºC, Mp = 30 %, Tp = 30 s
 
@@ -183,7 +183,7 @@ stairs(res(3).tUs, res(3).Us, 'r', 'LineWidth', 1.2), hold off, grid on
 xlim(janela), ylabel('Us / PWM'), xlabel('Tempo / s')
 legend(Caso(1), Caso(3), 'Location', 'northeast')
 
-pasta = fullfile(pasta_mdl, 'resultados');
+pasta = fullfile(pasta_mdl, 'results');
 if ~exist(pasta, 'dir'), mkdir(pasta); end
 exportgraphics(fig1, fullfile(pasta, 'p7_antiwindup_discreto.png'), 'Resolution', 200);
 exportgraphics(fig2, fullfile(pasta, 'p7_continuo_x_discreto.png'), 'Resolution', 200);

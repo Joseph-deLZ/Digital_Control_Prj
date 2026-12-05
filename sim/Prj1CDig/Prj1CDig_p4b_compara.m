@@ -2,7 +2,7 @@
 %
 % Parte 4b: comparação dos projetos do PI contínuo feitos no sisotool.
 % Gera os degraus r->y, du->y e r->u de cada design, uma tabela com as
-% características e salva figura + resultados em sim/Prj1CDig/resultados/.
+% características e salva figura + resultados em sim/Prj1CDig/results/.
 %
 % C(s) = K*(s + z)/s   ->   KP = K,  KI = K*z
 %
@@ -81,7 +81,7 @@ disp(resultados)
 
 %%%%%%%%%%%%%%%%%%%%
 % Salva figura e tabela
-pasta = fullfile(fileparts(mfilename('fullpath')), 'resultados');
+pasta = fullfile(fileparts(mfilename('fullpath')), 'results');
 if ~exist(pasta, 'dir'), mkdir(pasta); end
 
 exportgraphics(fig, fullfile(pasta, 'p4b_comparacao.png'), 'Resolution', 200);

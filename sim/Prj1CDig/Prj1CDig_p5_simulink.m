@@ -5,7 +5,7 @@
 %
 % Roda o Prj1CDig.slx duas vezes, registra R, Y, U, Us, Ta e W, calcula
 % sobrepasso, ISE e tempo em saturação, e salva figura + tabela em
-% sim/Prj1CDig/resultados/.
+% sim/Prj1CDig/results/.
 %
 % Grupo 8: P.O. = 60 ºC, Mp = 30 %, Tp = 30 s
 
@@ -130,7 +130,7 @@ for c = 1:2
     legend('R', 'Y', 'Location', 'southwest')
 end
 
-pasta = fullfile(fileparts(mfilename('fullpath')), 'resultados');
+pasta = fullfile(fileparts(mfilename('fullpath')), 'results');
 if ~exist(pasta, 'dir'), mkdir(pasta); end
 exportgraphics(fig, fullfile(pasta, 'p5_antiwindup.png'), 'Resolution', 200);
 writetable(resultados, fullfile(pasta, 'p5_resultados.csv'));

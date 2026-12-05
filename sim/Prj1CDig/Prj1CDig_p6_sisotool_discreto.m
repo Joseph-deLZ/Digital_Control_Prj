@@ -116,4 +116,13 @@ title('r \rightarrow u'), grid on
 % Abre o Control System Designer no plano z com o PI discreto inicial.
 % Mesma configuração da parte 4: New Plot -> Step (r2y, du2y, r2u) e
 % Design Requirements -> Percent overshoot = 30 no Root Locus.
-sisotool('rlocus', Gz, Cz)
+% Reopens the saved session, if there is one; otherwise starts from the
+% analytic PI above. To save: Control System tab -> Save Session, as
+% design_sessions/ControlSystemDesignerSession_disc.mat
+session_file = fullfile(fileparts(mfilename('fullpath')), 'design_sessions', ...
+                        'ControlSystemDesignerSession_disc.mat');
+if isfile(session_file)
+    controlSystemDesigner(session_file)
+else
+    controlSystemDesigner('rlocus', Gz, Cz)
+end

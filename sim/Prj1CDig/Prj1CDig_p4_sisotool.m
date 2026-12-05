@@ -94,4 +94,13 @@ subplot(3,1,3), step(T_ru), title('r \rightarrow u'), grid on
 % No sisotool: New Plot -> Step -> IOTransfer_r2y, IOTransfer_du2y,
 % IOTransfer_r2u; e no Root Locus clique direito -> Design Requirements
 % -> New -> Percent overshoot / Damping ratio / Natural frequency.
-sisotool('rlocus', G, C)
+% Reopens the saved session, if there is one; otherwise starts from the
+% analytic PI above. To save: Control System tab -> Save Session, as
+% design_sessions/ControlSystemDesignerSession_cont.mat
+session_file = fullfile(fileparts(mfilename('fullpath')), 'design_sessions', ...
+                        'ControlSystemDesignerSession_cont.mat');
+if isfile(session_file)
+    controlSystemDesigner(session_file)
+else
+    controlSystemDesigner('rlocus', G, C)
+end
