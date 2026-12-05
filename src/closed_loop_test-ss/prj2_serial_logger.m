@@ -34,10 +34,9 @@ DUTY_FULL  = 2^16;   % 16 bit PWM: U, duty_cycle, We and w_counts are in counts
 CSV_HEADER = 't_s,R_C,T_C,Ta_C,Taf_C,u,U,duty_cycle,We,yhat_C,xi,saturated,w_counts,w_mode';   % the firmware's columns
 T_STEP     = 2800;        % s, the reference step the metrics are measured on
 T_ISE      = [2100 3000]; % s, the ISE window
-% ts band: the roteiro asks ts < 100 s from the step at 2800 s (step 8), with the triangular disturbance on and
-% attenuated to < 0.3 ºC, but does not say which band. A band narrower than the residual it allows (2 % of the
-% 10 ºC step is 0.2 ºC) could never be met by a design that meets that spec, so the band is the 0.3 ºC itself
-TS_BAND_C  = 0.3;         % ºC
+% ts band: the roteiro asks ts < 100 s from the step at 2800 s (step 8), with the triangular disturbance on, but does
+% not say which band. The group adopted the 5 % criterion, on the size of the step: 5 % of 10 ºC = 0.5 ºC
+TS_BAND_C  = 0.05*10;     % ºC
 
 replay = nargin > 0;
 

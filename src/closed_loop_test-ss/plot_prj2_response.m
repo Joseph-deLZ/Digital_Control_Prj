@@ -20,7 +20,7 @@ CSV_NAME = 'prj2_response_2026-11-29T10-21-07.csv';   % in csv/, next to this sc
 DUTY_FULL = 2^16;         % 16 bit PWM: U, duty_cycle, We and w_counts are in counts
 T_STEP    = 2800;         % s, the reference step the metrics are measured on
 T_ISE     = [2100 3000];  % s, the ISE window
-TS_BAND_C = 0.3;          % ºC: ts band, the attenuation the roteiro allows (as prj2_serial_logger.m)
+TS_BAND_C = 0.05*10;      % ºC: ts band, 5 % of the 10 ºC step (as prj2_serial_logger.m)
 W0        = 2*pi/64;      % rad/s, the frequency of the cooler's triangular wave (T_W = 64 s in the firmware)
 N_PERIODS = 2;            % periods of it the amplitudes at w0 are fitted over
 TESTS     = {'cooler desligado', 'W constante', 'W triangular'};   % the tests of the cooler, by w_mode: 0, 1 and 2

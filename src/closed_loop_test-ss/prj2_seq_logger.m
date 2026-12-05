@@ -8,7 +8,7 @@ function resumo = prj2_seq_logger(raw_file, show)
 %   - one figure per test (.fig and .png), saved when the test ends;
 %   - resumo.csv, one row per finished test, rewritten at the end of each test.
 % At the end of each test it prints its metrics, as prj2_serial_logger.m measures them: Mp, Tr and ts of the
-% reference step at t = 2800 s (ts: the last entry into R +/- 0.3 ºC up to 3000 s), the ISE over 2100-3000 s, plus
+% reference step at t = 2800 s (ts: the last entry into R +/- 0.5 ºC, 5 % of the step, up to 3000 s), the ISE over 2100-3000 s, plus
 %   - faixa_100s_C: the band T stays in from 100 s after the step to 3000 s, the one ts < 100 s would need;
 %   - res_w0_C: amplitude at w0 of T - R over 2550-2800 s (triangle on, R constant), the attenuation spec;
 %   - irreg_C: std of T - R over the same window once w0, 2w0, 3w0 and a line are taken out: the part of the
@@ -26,7 +26,7 @@ BAUD_RATE = 115200;
 DUTY_FULL = 2^16;
 T_STEP    = 2800;         % s, the reference step the metrics are measured on
 T_ISE     = [2100 3000];  % s, the ISE window, which also ends the ts window
-TS_BAND_C = 0.3;          % ºC, the band of ts (see prj2_serial_logger.m)
+TS_BAND_C = 0.05*10;      % ºC, the band of ts: 5 % of the 10 ºC step (see prj2_serial_logger.m)
 T_RES     = [2550 2800];  % s, the residual at w0: triangle on and R constant
 W0        = 2*pi/64;      % rad/s
 

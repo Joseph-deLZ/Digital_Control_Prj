@@ -5,7 +5,7 @@
 %   prbs_0211.pdf      resposta ao PRBS da identificação de 02/11
 %   compare_0211.pdf ajuste do modelo P2DZ na validação
 %   sim_obsw.pdf               Simulink: com e sem o observador ObsW
-%   ensaio_2811.pdf            ensaio de 1 h na ESP32 (28/11)
+%   ensaio_0312.pdf            ensaio final de 1 h na ESP32 (03/12)
 %   degrau_2800.pdf            degrau de 2800 s: ensaio x simulação
 %
 % Usa o projeto de Prj2CDig_p1_projeto.m (roda-o se K e L não estiverem no
@@ -85,30 +85,30 @@ legend(ax, 'U_s', 'W_e', 'Location', 'northoutside', 'NumColumns', 2, 'Box', 'of
 salva(fig, fullfile(saida, 'sim_obsw.pdf'));
 
 %%%%%%%%%%%%%%%%%%%%
-% 3) Ensaio de 28/11 (ambiente fechado, cooler 50 +/- 25 %)
-csv = fullfile(raiz, 'src', 'closed_loop_test-ss', 'csv', 'prj2_response_2026-11-28T17-13-17.csv');
+% 3) Ensaio final de 03/12 (cooler 50 +/- 10 %), com a temperatura estimada pelo observador
+csv = fullfile(raiz, 'src', 'closed_loop_test-ss', 'csv', 'prj2_response_2026-12-03T21-07-40.csv');
 D = readmatrix(csv, 'CommentStyle', '#'); D = D(all(~isnan(D(:,1:3)), 2), :);
-te = D(:,1); Re = D(:,2); Te = D(:,3); Tae = D(:,4); duty = 100*D(:,8)/65535; Wee = 100*D(:,9)/65535; Wc = 100*D(:,13)/65535;
+te = D(:,1); Re = D(:,2); Te = D(:,3); Tae = D(:,4); duty = 100*D(:,8)/65535; Wee = 100*D(:,9)/65535; Wc = 100*D(:,13)/65535; Ye = D(:,10);
 fig = novo(PAG, 6.6);
 tl = tiledlayout(fig, 2, 1, 'TileSpacing', 'tight', 'Padding', 'compact');
 ax = nexttile(tl); hold(ax, 'on');
-plot(ax, te, Re, 'Color', cores.r); plot(ax, te, Te, 'Color', cores.y); plot(ax, te, Tae, 'Color', cores.g);
+plot(ax, te, Re, 'Color', cores.r); plot(ax, te, Te, 'Color', cores.y); plot(ax, te, Ye, '--', 'Color', cores.b); plot(ax, te, Tae, 'Color', cores.g);
 grid(ax, 'on'); ylabel(ax, '[ºC]'); xlim(ax, [0 3600]); ylim(ax, [25 72]); xticklabels(ax, {}); xline(ax, [1000 1800 3000], ':');
-legend(ax, 'R', 'T', 'T_a', 'Location', 'northoutside', 'NumColumns', 3, 'Box', 'off');
+legend(ax, 'R', 'T', 'T estimada (observador)', 'T_a', 'Location', 'northoutside', 'NumColumns', 4, 'Box', 'off');
 ax = nexttile(tl); hold(ax, 'on');
 stairs(ax, te, duty, 'Color', cores.b); stairs(ax, te, Wee, 'Color', [0.2 0.6 0.2]); stairs(ax, te, Wc, 'Color', cores.c);
 grid(ax, 'on'); ylabel(ax, '[%]'); xlabel(ax, 'tempo [s]'); xlim(ax, [0 3600]); xline(ax, [1000 1800 3000], ':');
 legend(ax, 'duty do aquecedor', 'W_e estimado', 'W (cooler)', 'Location', 'northoutside', 'NumColumns', 3, 'Box', 'off');
-salva(fig, fullfile(saida, 'ensaio_2811.pdf'));
+salva(fig, fullfile(saida, 'ensaio_0312.pdf'));
 
-% 4) Degrau de 2800 s: ensaio x simulação, com a faixa de +/- 0,3 ºC
+% 4) Degrau de 2800 s: ensaio x simulação, com a faixa do ts (5 % do degrau: +/- 0,5 ºC)
 fig = novo(COL, 4.6); ax = axes(fig); hold(ax, 'on');
 j = te >= 2780 & te <= 3000; js = sim_res(1).tY >= 2780 & sim_res(1).tY <= 3000;
 plot(ax, sim_res(1).tY(js) - 2800, sim_res(1).Y(js), 'Color', cores.b);
 plot(ax, te(j) - 2800, Te(j), 'Color', cores.y); stairs(ax, te(j) - 2800, Re(j), 'Color', cores.r);
-yline(ax, 65 + [-0.3 0.3], '--', 'Color', cores.g); xline(ax, 100, ':');
+yline(ax, 65 + [-0.5 0.5], '--', 'Color', cores.g); xline(ax, 100, ':');
 grid(ax, 'on'); xlim(ax, [-20 200]); ylim(ax, [53 69]); xlabel(ax, 'tempo desde o degrau [s]'); ylabel(ax, '[ºC]');
-legend(ax, 'simulação', 'ensaio', 'R', '\pm0,3 ºC', 'Location', 'southeast', 'Box', 'off');
+legend(ax, 'simulação', 'ensaio', 'R', '\pm0,5 ºC (5 %)', 'Location', 'southeast', 'Box', 'off');
 salva(fig, fullfile(saida, 'degrau_2800.pdf'));
 
 %%%%%%%%%%%%%%%%%%%%

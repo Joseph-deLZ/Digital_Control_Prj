@@ -16,7 +16,7 @@
 % Run Prj2CDig_p1_projeto.m first (it leaves K, Ki, Nb, L and Lo in the workspace).
 %
 % Group 8, specs of part 2: P.O. = 60 ºC, Mp <= 25 %, Tr (10-90 %) <= 15 s,
-% ts (2 %) < 100 s; w0 = 0.098 rad/s
+% ts (5 % of the step) < 100 s; w0 = 0.098 rad/s
 
 if ~exist('K', 'var') || ~exist('Lo', 'var')
     run(fullfile(fileparts(mfilename('fullpath')), 'Prj2CDig_p1_projeto.m'));
@@ -130,14 +130,14 @@ close_system(mdl, 0);   % the signal logging marks the model as changed
 
 %%%%%%%%%%%%%%%%%%%%
 function [Mp, Tp, Tr, ts] = metricas(t, Y, t0, y0, y1)
-% Mp, Tp, Tr (10-90 %) and ts (2 %) of the step y0 -> y1 at t0, up to 3000 s
+% Mp, Tp, Tr (10-90 %) and ts (5 % of the step) of the step y0 -> y1 at t0, up to 3000 s
 j = t >= t0 & t < 3000;
 tj = t(j) - t0;  s = (Y(j) - y0)/(y1 - y0);
 [smax, m] = max(s);
 Mp = (smax - 1)*100;
 Tp = tj(m);
 Tr = tj(find(s >= 0.9, 1)) - tj(find(s >= 0.1, 1));
-fora = abs(s - 1) > 0.02;
+fora = abs(s - 1) > 0.05;   % 5 % of the step, as prj2_serial_logger.m
 if fora(end), ts = Inf; elseif any(fora), ts = tj(find(fora, 1, 'last') + 1); else, ts = 0; end
 end
 

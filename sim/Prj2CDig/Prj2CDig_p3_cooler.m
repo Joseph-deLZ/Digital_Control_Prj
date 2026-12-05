@@ -15,7 +15,7 @@
 %     as the firmware now runs it;
 %   - sweep where zeta, wn, tau_nb and obs_mult of p1 were chosen.
 % Metrics as prj2_serial_logger.m: step of R at 2800 s, Mp (global maximum),
-% Tr (10-90 %, by samples; NaN if it never reaches 90 %), ts (2 %) up to 3000 s.
+% Tr (10-90 %, by samples; NaN if it never reaches 90 %), ts (5 % of the step) up to 3000 s.
 %
 % Runs Prj2CDig_p1_projeto.m first if its design is not in the workspace.
 
@@ -206,13 +206,13 @@ j  = t >= t(k0) & t < 3000;
 tj = t(j) - t(k0);  s = (T(j) - y0)/(y1 - y0);
 Tr = tj(find(s >= 0.9, 1)) - tj(find(s >= 0.1, 1));
 if isempty(Tr), Tr = NaN; end
-out = abs(s - 1) > 0.02;
+out = abs(s - 1) > 0.05;   % 5 % of the step, as prj2_serial_logger.m
 if out(end), ts = Inf; elseif any(out), ts = tj(find(out, 1, 'last') + 1); else, ts = 0; end
 m = [(max(s) - 1)*100, Tr, ts];
 end
 
 function ts = ts_noisy(t, R, plant, c, o, dist, y_op, u_op, sig, n)
-% median ts (2 %) over n realizations of the T noise
+% median ts (5 %) over n realizations of the T noise
 ts = zeros(n, 1);
 for s = 1:n
     m = step_metrics(t, R, simulate(t, R, plant, c, o, dist, y_op, u_op, sig, s));
