@@ -7,7 +7,7 @@
 MINUTES_AFTER_LAST_STEP = 30;  % of the constant end, the part kept after the last PRBS step
 
 here     = fileparts(mfilename('fullpath'));
-csv_path = fullfile(here, 'prbs_response_2026-10-12T17-52-33.csv');
+csv_path = fullfile(here, 'csv', 'prbs_response_2026-10-12T17-52-33.csv');
 [~, csv_name, csv_ext] = fileparts(csv_path);
 
 opts = detectImportOptions(csv_path, 'CommentStyle', '#', 'Delimiter', ',');

@@ -1,6 +1,6 @@
 /* Closed loop (Prj2CDig), a sequence of tests to leave running unattended: the controller of main_prj2.cpp on its one
  * hour time line, once per range of the cooler in TESTS below, back to back. Logged by
- * src/closed_loop_test-ss/prj2_seq_logger.m, which splits the tests into one CSV each.
+ * ensaios/5_prj2_espaco_estados/prj2_seq_logger.m, which splits the tests into one CSV each.
  *
  * Between tests the controller and the observer keep running (their states are not reset), and only the time line
  * starts over: each test begins at R = 55 ºC, where the one before ended, without the warm-up from Ta. The CSV rows of

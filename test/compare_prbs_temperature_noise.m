@@ -1,5 +1,5 @@
 % compare_prbs_temperature_noise.m
-% compares how noisy the temperatures of the three open loop PRBS tests in src/open_loop_test-prbs/csv are: the
+% compares how noisy the temperatures of the three open loop PRBS tests in ensaios/2_identificacao_prbs/csv are: the
 % ambient one (Ta), the load one (T) and T - Ta, the output the identification uses. Each test is cut to the
 % window the identification uses, the 31500 s of the PRBS. In the 16/10 test the PRBS never started (the duty
 % stayed at its preheat level all along), so its window starts where the preheat of main_prbs.cpp ends instead.
@@ -23,7 +23,7 @@ BLOCK_S   = 1500;   % length of the blocks sigma is also estimated on, to show h
 TAUS_S    = unique(round(logspace(0, log10(WINDOW_S / 4), 40)));  % averaging times of the Allan deviation
 
 here    = fileparts(mfilename('fullpath'));
-csv_dir = fullfile(here, '..', 'src', 'open_loop_test-prbs', 'csv');
+csv_dir = fullfile(here, '..', 'ensaios', '2_identificacao_prbs', 'csv');
 
 % one test per column of figure 1 and per color of figure 2; the ADC attenuation in the name is that of the
 % firmware that logged the test

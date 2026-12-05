@@ -15,7 +15,7 @@
 %   T_a and of T_C - R over its last two periods: how much of the fan reaches the ambient sensor and the
 %   temperature. The reading of the last sample, which the logger also shows, is left out
 
-CSV_NAME = 'prj2_response_2026-11-29T10-21-07.csv';   % in csv/, next to this script
+CSV_NAME = 'FINAL_projFinal_W50A10.csv';   % in csv/, next to this script: the final test
 
 DUTY_FULL = 2^16;         % 16 bit PWM: U, duty_cycle, We and w_counts are in counts
 T_STEP    = 2800;         % s, the reference step the metrics are measured on

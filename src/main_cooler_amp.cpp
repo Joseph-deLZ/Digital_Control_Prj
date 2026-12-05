@@ -11,7 +11,7 @@
  *             each A of COOLER_AMPS (skipped if W0 +/- A does not fit in 0 ~ 100 %)
  * then heater and cooler off. Each hold restarts the PI from the duty the heater had, so it does not jump. Each step
  * starts the wave at W0, rising; its first periods are the transient towards the periodic regime, and
- * src/open_loop_test-cooler/cooler_amp_logger.m fits the last ones.
+ * ensaios/4_prj2_amplitude_cooler/cooler_amp_logger.m fits the last ones.
  *
  * Safety: above T_MAX_C the heater is turned off for the rest of the test.
  *

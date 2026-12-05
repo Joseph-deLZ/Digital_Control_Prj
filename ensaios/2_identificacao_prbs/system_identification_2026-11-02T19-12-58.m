@@ -2,7 +2,7 @@ ver %[output:7797e94a]
 %%
 %[text] #### `Carrega dados com a resposta do processo térmico ao sinal PRBS:`
 %[text] 
-csv_path = 'C:\Users\jhdel\Digital_Control_Prj\src\open_loop_test-prbs\csv\prbs_response_2026-11-02T19-12-58.csv';
+csv_path = fullfile(fileparts(mfilename('fullpath')), 'csv', 'FINAL_identificacao.csv');   % relative to this script
 
 opts = detectImportOptions(csv_path, 'CommentStyle', '#', 'Delimiter', ',');
 opts = setvartype(opts, {'prbs_state'}, 'string');

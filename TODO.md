@@ -19,11 +19,11 @@
 
 > 22/10
 
-> identificação feita em `C:\Users\jhdel\Digital_Control_Prj\src\open_loop_test-prbs\prbs_response_2026-10-12T17-52-33.csv`
+> identificação feita em `C:\Users\jhdel\Digital_Control_Prj\ensaios\2_identificacao_prbs\prbs_response_2026-10-12T17-52-33.csv`
 
 - mencionou que o fit (83,8%) ficou ruim
 
-- [ ] dúvida: segundo adolfo, oscilação em torno do PO, vista na figura `src\closed_loop_test-pi\figures\cl_response_2026-10-20T14-58-40_const_W.fig` é por conta de erro de quantização...
+- [ ] dúvida: segundo adolfo, oscilação em torno do PO, vista na figura `ensaios\3_prj1_pi\figures\constW.fig` é por conta de erro de quantização...
 
 
 - [x] unificar gnds

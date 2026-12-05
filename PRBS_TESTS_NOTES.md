@@ -1,5 +1,5 @@
 #### coleta de 12/10 (meu quarto):
-> `src\open_loop_test-prbs\prbs_response_2026-10-12T17-52-33.csv`
+> `ensaios\2_identificacao_prbs\prbs_response_2026-10-12T17-52-33.csv`
 
 
 setup:
@@ -24,7 +24,7 @@ firmware
 
 ---
 #### coleta de 28/10 (meu quarto):
-> `src\open_loop_test-prbs\prbs_response_2026-10-28T23-21-50.csv`
+> `ensaios\2_identificacao_prbs\prbs_response_2026-10-28T23-21-50.csv`
 
 
 setup:
@@ -47,7 +47,7 @@ firmware
 
 ---
 #### coleta de 30/10 (mecajun):
-> `src\open_loop_test-prbs\csv\prbs_response_2026-10-30T23-06-40.csv`
+> `ensaios\2_identificacao_prbs\csv\prbs_response_2026-10-30T23-06-40.csv`
 
 
 setup:

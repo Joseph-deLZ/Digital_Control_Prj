@@ -3,7 +3,7 @@
  * ambient sensor, while the sensors are moved around between runs.
  *
  * The controller, its gains (include/prj2_ctrl_gains.h) and the CSV columns are the same as main_prj2.cpp, so
- * src/closed_loop_test-ss/prj2_serial_logger.m logs and plots it. Only the time line changes:
+ * ensaios/5_prj2_espaco_estados/prj2_serial_logger.m logs and plots it. Only the time line changes:
  *     t <  T_WARMUP_S   R = PO, cooler at the constant duty W0: T settles at PO and the integral takes up the mean
  *                       cooling of the fan, so the triangular phase starts from rest
  *     t >= T_WARMUP_S   cooler on W0 + a triangular wave of amplitude A and period T_W, R still PO

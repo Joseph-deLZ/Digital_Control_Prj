@@ -11,7 +11,7 @@ names    = sort({files.name});  % the names carry the start time, so the last on
 csv_path = fullfile(here, names{end});
     %}
 
-csv_path = 'C:\Users\jhdel\Digital_Control_Prj\src\open_loop_test-prbs\prbs_response_2026-10-28T23-21-50';
+csv_path = fullfile(fileparts(mfilename('fullpath')), 'csv', 'prbs_response_2026-10-28T23-21-50.csv');   % relative to this script
 
 opts = detectImportOptions(csv_path, 'CommentStyle', '#', 'Delimiter', ',');
 opts = setvartype(opts, {'prbs_state'}, 'string');
